@@ -1,0 +1,10 @@
+{
+  // the game on its own origin, served as cloudflare workers static assets, the same pattern as
+  // the other house games. the name and the hostname mirror game.json (a unit test holds them
+  // together), and the route is only declared once the game has its real name.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "towerplay",
+  "compatibility_date": "2026-11-28",
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "towerplay.royashbrook.com", "custom_domain": true }]
+}
