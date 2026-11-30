@@ -1,6 +1,6 @@
 // local state only. a blocked or full store (private mode, a strict browser) must never stop a kid
 // playing: reads fall back to nothing, writes report whether they stuck, so the screen can say "not
-// saving" instead of pretending.
+// saving" instead of pretending. even reaching for the store can throw, so that is inside the try too.
 
 /** the parts of localStorage this needs, so the rules can be tested without a browser */
 export interface Store {
@@ -9,30 +9,32 @@ export interface Store {
   removeItem(key: string): void;
 }
 
-const local = (): Store => globalThis.localStorage;
+const pick = (store?: Store): Store => store ?? globalThis.localStorage;
 
 /** undefined when the store would not answer, null only when there is nothing there */
-export function tryRead(key: string, store: Store = local()): string | null | undefined {
+export function tryRead(key: string, store?: Store): string | null | undefined {
   try {
-    return store.getItem(key);
+    return pick(store).getItem(key);
   } catch {
     return undefined;
   }
 }
 
-export function tryWrite(key: string, value: string, store: Store = local()): boolean {
+export function tryWrite(key: string, value: string, store?: Store): boolean {
   try {
-    store.setItem(key, value);
-    return store.getItem(key) === value;
+    const s = pick(store);
+    s.setItem(key, value);
+    return s.getItem(key) === value;
   } catch {
     return false;
   }
 }
 
-export function tryRemove(key: string, store: Store = local()): boolean {
+export function tryRemove(key: string, store?: Store): boolean {
   try {
-    store.removeItem(key);
-    return store.getItem(key) === null;
+    const s = pick(store);
+    s.removeItem(key);
+    return s.getItem(key) === null;
   } catch {
     return false;
   }

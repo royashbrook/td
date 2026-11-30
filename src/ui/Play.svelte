@@ -192,7 +192,12 @@
     }
     return out;
   }
-  const chosenTower = $derived(selected !== null && hud.levels !== undefined ? towerAt(world, selected) : undefined);
+  /** a copy of the tower on a spot as it is now: the world changes in place, so a fresh copy is what tells the screen */
+  const look = (i: number, _levels: string) => {
+    const t = towerAt(world, i);
+    return t ? { ...t } : undefined;
+  };
+  const chosenTower = $derived(selected !== null ? look(selected, hud.levels) : undefined);
   const spotSize = $derived(Math.max(48, size.tile * 0.95));
   const hint = $derived(
     hud.wave === 0 && selected === null
@@ -219,7 +224,7 @@
   <div class="stage" bind:this={stage} onclick={stageTap}>
     <canvas bind:this={canvas} aria-hidden="true"></canvas>
     {#each spots as p, i (i)}
-      {@const t = hud.levels !== undefined ? towerAt(world, i) : undefined}
+      {@const t = look(i, hud.levels)}
       <button
         class="spot"
         data-spot={i}

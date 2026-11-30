@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const game = JSON.parse(readFileSync("game.json", "utf8")) as { id: string; name: string; about: string };
 const ETHOS = "no ads, no lives, no timers, nothing to buy, no accounts, no cookies, nothing sold or shared.";
 const description = `${game.name}: ${game.about} ${ETHOS}`;
-const SURFACE = "#eef7e4";
+const SURFACE = "#f1f8e6";
 const manifest = {
   id: "/",
   name: game.name,
