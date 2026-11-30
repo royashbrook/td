@@ -122,12 +122,13 @@ test("a shooed critter goes poof and leaves its coins", () => {
   build(w, map, 1, "zap");
   const coins = w.coins;
   place(w, "normal", 6.5, 1);
+  place(w, "normal", 0.5, 100); // far back, so the wave is not over and no bonus is paid
   const ev = run(w, map, 5);
   const poof = ev.find((e) => e.t === "poof");
   assert.ok(poof, "it went poof");
   assert.equal(poof.coins, CRITTERS.normal.coins);
-  assert.equal(w.critters.length, 0);
-  assert.ok(w.coins >= coins + CRITTERS.normal.coins);
+  assert.equal(w.critters.length, 1);
+  assert.equal(w.coins, coins + CRITTERS.normal.coins);
 });
 
 test("a critter that gets home takes snacks, the big one takes more, and no snacks left ends it", () => {
@@ -271,7 +272,10 @@ test("a game saved part way loads back whole and plays on exactly the same", () 
   build(w, map, 1, "slow");
   startWave(w, map);
   run(w, map, 200);
-  assert.ok(w.critters.length > 0 && w.shots.length >= 0);
+  assert.ok(w.critters.length > 0);
+  // one critter slowed, so the save has to carry that too
+  w.critters[0].slowBy = 0.4;
+  w.critters[0].slowUntil = w.step + 20;
   const back = loadWorld(saveWorld(w), MAPS);
   assert.ok(back);
   assert.equal(back.map, map);
