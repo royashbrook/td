@@ -50,6 +50,7 @@ export default defineConfig({
     },
   ],
   define: {
+    __GAME_ID__: JSON.stringify(game.id),
     __APP_VERSION__: JSON.stringify(process.env.GAME_VERSION || "development"),
     __BUILD_ID__: JSON.stringify(process.env.GAME_BUILD || "development"),
     __SOURCE_SHA__: JSON.stringify(process.env.GAME_SOURCE || "development"),

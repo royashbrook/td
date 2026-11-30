@@ -15,7 +15,7 @@ const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" 
 const PHASES: Phase[] = ["ready", "wave", "won", "lost"];
 
 /** the world in this text, if it is a whole, sensible game on one of these maps */
-export function loadWorld(raw: string, maps: readonly MapDef[]): { world: World; map: MapDef } | null {
+export function loadWorld<M extends MapDef>(raw: string, maps: readonly M[]): { world: World; map: M } | null {
   let v: unknown;
   try {
     v = JSON.parse(raw);
