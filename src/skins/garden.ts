@@ -1,4 +1,4 @@
-// the garden: bunnies, snails and crows come for the veggie patch, and sprinklers, sunflowers,
+// the garden: bunnies, snails and crows come for the veggie patch, and sprinklers, lavender,
 // scarecrows and a beehive kindly send them home.
 import { circle, curve, drop, ellipse, face, line, petals, poly, rect, star } from "./shapes.ts";
 import type { Skin, Sprite } from "./types.ts";
@@ -28,7 +28,7 @@ export const garden: Skin = {
   label: "garden",
   theme: "garden",
   names: {
-    towers: { splash: "sprinkler", slow: "sunflower", pop: "scarecrow", zap: "beehive" },
+    towers: { splash: "sprinkler", slow: "lavender", pop: "scarecrow", zap: "beehive" },
     critters: { normal: "bunny", quick: "little bunny", tough: "snail", flyer: "crow", boss: "big bunny" },
     home: "veggie patch",
     snacks: "veggies",
@@ -63,15 +63,16 @@ export const garden: Skin = {
       ],
     },
     slow: {
+      // a lavender bush: the sweet smell makes everything near it dawdle
       layers: [
-        { d: rect(-4, -6, 8, 40, 3), fill: "#4f9a3a" },
-        { d: ellipse(-14, 24, 13, 6) + ellipse(14, 16, 13, 6), fill: "#5fb548" },
-        { d: petals(0, -12, 24, 7.5, 12, 1.5), fill: "#ffcf33", move: "spin", pivot: [0, -12] },
-        { d: petals(0, -12, 17, 5.5, 12, 1.5), fill: "#ffa51f", move: "spin", pivot: [0, -12], from: 2 },
-        { d: circle(0, -12, 14), fill: "#8a5a2b" },
-        ...face(0, -13, 0.75, "#3b2414", CHEEK),
-        { d: star(0, -40, 7, 3), fill: "#ffffff", from: 3 },
-        { d: ellipse(-26, 32, 8, 4) + ellipse(24, 32, 8, 4), fill: "#ffe680", from: 1 },
+        { d: ellipse(0, 24, 30, 12), fill: "#5f9e4a" },
+        { d: ellipse(-14, 14, 15, 12) + ellipse(14, 14, 15, 12) + ellipse(0, 8, 17, 13), fill: "#6fb556" },
+        { d: rect(-17, -28, 4, 40, 2) + rect(-2, -38, 4, 48, 2) + rect(13, -26, 4, 38, 2), fill: "#4f8f3a", move: "sway", pivot: [0, 10] },
+        { d: ellipse(-15, -24, 6.5, 13) + ellipse(0, -34, 7, 15) + ellipse(15, -22, 6.5, 13), fill: "#9b7fd6", move: "sway", pivot: [0, 10] },
+        { d: circle(-15, -30, 3) + circle(0, -42, 3.4) + circle(15, -28, 3) + circle(-13, -18, 2.6) + circle(2, -28, 2.6) + circle(17, -16, 2.6), fill: "#cdbaf5", move: "sway", pivot: [0, 10] },
+        { d: rect(-26, 28, 52, 5, 2), fill: GOLD, from: 1 },
+        { d: ellipse(-28, -4, 6, 11) + ellipse(28, -2, 6, 11), fill: "#b79be8", move: "sway", pivot: [0, 10], from: 2 },
+        { d: star(0, -54, 7, 3), fill: "#ffffff", from: 3 },
       ],
     },
     pop: {
@@ -166,7 +167,7 @@ export const garden: Skin = {
   effects: {
     sparkles: ["#fff7b0", "#ffffff", "#ffc4dc", "#bff0ff"],
     zap: "#ffd23f",
-    pulse: "#fff3a0",
+    pulse: "#e3d6ff",
     burst: "#fff6d6",
     range: "#ffffff",
     coin: "#ffd23f",

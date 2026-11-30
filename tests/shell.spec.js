@@ -193,3 +193,33 @@ test.describe("with no service worker in the way of the probe", () => {
     await expect(page.locator("meta[name=build]")).toHaveAttribute("content", build);
   });
 });
+
+test("a tap on about or how to play makes no sound at all, and the tune waits for a game", async ({ page }) => {
+  // count every note any page starts, on top of the quiet speakers
+  await page.addInitScript(() => {
+    window.__notes = 0;
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (...args) {
+      window.__notes++;
+      return start.apply(this, args);
+    };
+  });
+  await seed(page, {}, { sound: true, music: true });
+  await page.goto("/");
+  await page.locator("#about").click();
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Escape");
+  await page.locator("#howto").click();
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__notes)).toBe(0);
+  await page.locator("#close").click();
+  await openMap(page, "first-steps");
+  await expect.poll(() => page.evaluate(() => window.__notes), { timeout: 5000 }).toBeGreaterThan(0);
+  // and it stops behind the pause sheet
+  await page.locator("#pause").click();
+  await page.waitForTimeout(600);
+  const paused = await page.evaluate(() => window.__notes);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__notes)).toBe(paused);
+  expect(await page.evaluate(() => window.__quiet.loud)).toBe(0);
+});

@@ -7,7 +7,7 @@
   import { createWorld, ended, stars as starsOf } from "./engine/sim.ts";
   import { TOWER_KINDS } from "./engine/types.ts";
   import { installControl } from "./install.ts";
-  import { clearSlot, openAll, unlocked, writable, writeSlot, type Progress, type Run, type Settings } from "./lib/saves.ts";
+  import { clearSlot, mapChanged, openAll, unlocked, writable, writeSlot, type Progress, type Run, type Settings } from "./lib/saves.ts";
   import { createSound } from "./lib/sound.ts";
   import { updateControl, type UpdateCheck } from "./pwa.ts";
   import { DEFAULT_SKIN, SKINS, skinById } from "./skins/index.ts";
@@ -34,7 +34,8 @@
   let result = $state<{ phase: "won" | "lost"; stars: number; best: boolean } | null>(null);
   /** every write so far stuck */
   let saving = $state(Object.values(slots).every(writable));
-  const keptOld = Object.values(slots).some((s) => s.state === "kept");
+  const changedMap = mapChanged(slots.run, MAPS);
+  const keptOld = !changedMap && Object.values(slots).some((s) => s.state === "kept");
 
   const skin = $derived(skinById(settings.skin));
   const open = $derived(MAPS.map((_, i) => unlocked(MAPS, progress, i)));
@@ -42,6 +43,10 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = skin.theme;
+  });
+  // the tune is for playing, so a tap on the menu (about, how to play) never starts it
+  $effect(() => {
+    sound.setScene(screen === "play" && sheet === "");
   });
 
   // ------------------------------------------------------------------ saving
@@ -101,7 +106,8 @@
     begin(nextUp());
   }
   function toMenu() {
-    saveRun();
+    // a finished game was cleared when it ended, and is not written back
+    if (run && !ended(run.world)) saveRun();
     sheet = "";
     screen = "menu";
     if (run && ended(run.world)) run = null;
@@ -183,6 +189,7 @@
           wave: run.world.wave,
           waves: run.map.waves.length,
           critters: run.world.critters.length,
+          pending: run.world.pending.length,
           towers: run.world.towers.map((t) => ({ spot: t.spot, kind: t.kind, level: t.level })),
         },
       }),
@@ -201,7 +208,7 @@
   });
 
   const notice = $derived(
-    !saving ? "progress is not being saved on this device right now" : keptOld ? "an old save could not be read, so it is kept safe and a fresh one was started" : "",
+    !saving ? "progress is not being saved on this device right now" : changedMap ? "a map changed in an update, so the game you were playing starts fresh. your stars are safe." : keptOld ? "an old save could not be read, so it is kept safe and a fresh one was started" : "",
   );
   const playLabel = $derived(run && !ended(run.world) ? "keep playing" : "play");
   const playNote = $derived(
@@ -301,7 +308,7 @@
       {#each TOWER_KINDS as kind (kind)}
         <div class="guide-row">
           <span class="guide-icon"><Art paint={(c) => paintIcon(c, skin.towers[kind])} /></span>
-          <span><b>{skin.names.towers[kind]}</b> ({TOWERS[kind].cost} coins): {({ splash: "shoos one critter at a time", slow: "makes critters near it go slow", pop: "shoos a whole bunch at once, but not the ones that fly", zap: "reaches far and goes fast, a little at a time" })[kind]}</span>
+          <span><b>{skin.names.towers[kind]}</b> ({TOWERS[kind].cost} coins): {({ splash: "shoos one critter at a time", slow: "makes every critter near it go slow, even the ones that fly", pop: "shoos a whole bunch at once, but not the ones that fly", zap: "reaches far and goes fast, a little at a time" })[kind]}</span>
         </div>
       {/each}
     </div>

@@ -33,12 +33,17 @@ test("a tower costs its coins, and towers the coins cannot pay for cannot be pic
   await buildAt(page, 0, "pop");
   expect((await run(page)).coins).toBe(before - TOWERS.pop.cost);
   await page.locator('[data-spot="1"]').click();
-  // 70 left: a pop (80) is out of reach, a zap (70) is not
-  await expect(page.locator("#build-pop")).toBeDisabled();
   await expect(page.locator("#build-zap")).toBeEnabled();
   await page.locator("#build-zap").click();
-  expect((await run(page)).coins).toBe(0);
+  const left = (await run(page)).coins;
+  expect(left).toBe(before - TOWERS.pop.cost - TOWERS.zap.cost);
   expect((await run(page)).towers).toEqual([{ spot: 0, kind: "pop", level: 0 }, { spot: 1, kind: "zap", level: 0 }]);
+  // what is left pays for none of them, so none can be picked
+  await page.locator('[data-spot="2"]').click();
+  for (const kind of ["splash", "slow", "pop", "zap"]) {
+    expect(TOWERS[kind].cost).toBeGreaterThan(left);
+    await expect(page.locator(`#build-${kind}`)).toBeDisabled();
+  }
 });
 
 test("a tower can be made better, up to its top level, and sold for most of its cost", async ({ page }) => {
@@ -58,6 +63,12 @@ test("a tower can be made better, up to its top level, and sold for most of its 
   // 60 more is beyond what is left
   await expect(page.locator("#upgrade")).toBeDisabled();
   const left = (await run(page)).coins;
+  const refund = Math.floor((TOWERS.splash.cost + TOWERS.splash.up[0]) * 0.75);
+  // selling asks once: the first tap only says what it would give back
+  await expect(page.locator("#sell")).toContainText("sell");
+  await page.locator("#sell").click();
+  await expect(page.locator(".ring-label")).toHaveText(`sell the sprinkler for ${refund} coins?`);
+  expect((await run(page)).towers).toHaveLength(2);
   await page.locator("#sell").click();
   expect((await run(page)).towers).toEqual([{ spot: 0, kind: "splash", level: 0 }]);
   expect((await run(page)).coins).toBe(left + Math.floor((TOWERS.splash.cost + TOWERS.splash.up[0]) * 0.75));
@@ -156,4 +167,59 @@ test("leaving a game under way for another map asks first", async ({ page }) => 
   await page.locator('[data-map="long-bend"]').click();
   await page.locator("#confirm-switch").click();
   expect((await run(page)).map).toBe("long-bend");
+});
+
+test("start wave stays off the whole time a wave is walking, and lights again once the board is clear", async ({ page }) => {
+  await seed(page);
+  await page.goto("/");
+  await openMap(page, "first-steps");
+  await buildAt(page, 0, "zap");
+  await buildAt(page, 2, "splash");
+  await page.locator("#go").click();
+  await page.locator("#fast").click();
+  // every critter of the wave is out and some are still walking: the button must not invite a tap
+  await expect.poll(async () => { const r = await run(page); return (r.pending ?? 0) === 0 && r.critters > 0; }, { timeout: 20000 }).toBe(true);
+  await expect(page.locator("#go")).toBeDisabled();
+  let lit = false;
+  while ((await run(page)).critters > 0) {
+    if (await page.locator("#go").isEnabled()) lit = true;
+    await page.waitForTimeout(100);
+  }
+  expect(lit).toBe(false);
+  await expect(page.locator("#go")).toBeEnabled({ timeout: 2000 });
+});
+
+test("selling is never one stray tap: a tap anywhere else takes the question back", async ({ page }) => {
+  await seed(page);
+  await page.goto("/");
+  await openMap(page, "first-steps");
+  await buildAt(page, 1, "splash");
+  await page.locator('[data-spot="1"]').click();
+  await page.locator("#sell").click();
+  await expect(page.locator("#sell")).toHaveAttribute("aria-label", /yes, sell/);
+  await page.locator("#upgrade").click();
+  await expect(page.locator("#sell")).toHaveAttribute("aria-label", /^sell it/);
+  await page.locator("#sell").click();
+  const box = await page.locator(".stage").boundingBox();
+  await page.mouse.click(box.x + 8, box.y + box.height - 8);
+  await page.locator('[data-spot="1"]').click();
+  await page.locator("#sell").click();
+  expect((await run(page)).towers).toHaveLength(1);
+});
+
+test("a hidden page does not move the game on", async ({ page }) => {
+  await seed(page);
+  await page.goto("/");
+  await openMap(page, "first-steps");
+  await page.locator("#go").click();
+  const hide = (hidden) =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await hide(true);
+  expect(await stepsIn(page, 600)).toBe(0);
+  await hide(false);
+  expect(await stepsIn(page, 600)).toBeGreaterThan(5);
 });

@@ -65,3 +65,16 @@ test("stars and settings stay after a reload, and a finished game is not offered
   await expect(page.locator("#play")).not.toContainText("keep playing");
   await expect(page.locator("#play")).toContainText("zigzag");
 });
+
+test("a game saved on a map that has since changed starts fresh, kindly, and the stars stay", async ({ page }) => {
+  const old = JSON.parse(almostWon(2));
+  old.layout = "an-older-layout";
+  await seed(page, { ...allOpen(), [KEY.run]: JSON.stringify(old) });
+  await page.goto("/");
+  await expect(page.locator(".note")).toContainText("a map changed in an update");
+  await expect(page.locator(".note")).toContainText("your stars are safe");
+  await expect(page.locator("#play")).not.toContainText("keep playing");
+  expect((await state(page)).stars["first-steps"]).toBe(1);
+  expect((await state(page)).run).toBeNull();
+  expect(JSON.parse(await read(page, `${KEY.kept}run`)).layout).toBe("an-older-layout");
+});

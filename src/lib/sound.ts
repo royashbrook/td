@@ -20,6 +20,8 @@ const BEAT = 0.3;
 
 export function createSound(sound: boolean, music: boolean) {
   let soundOn = sound, musicOn = music, hidden = false, step = 0;
+  /** the tune only plays while a game is being played, never on the menu or behind a sheet */
+  let scene = false;
   let ctx: AudioContext | null = null;
   let fx: GainNode | null = null, tune: GainNode | null = null;
   let beat = 0, nextAt = 0, timer: ReturnType<typeof setInterval> | undefined;
@@ -80,7 +82,7 @@ export function createSound(sound: boolean, music: boolean) {
 
   // the tune is laid down a little ahead of time, a few notes at once
   function schedule() {
-    if (!ctx || !tune || !musicOn || hidden || ctx.state !== "running") return;
+    if (!ctx || !tune || !musicOn || !scene || hidden || ctx.state !== "running") return;
     if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
     while (nextAt < ctx.currentTime + 0.4) {
       const n = beat % TUNE.length;
@@ -91,7 +93,7 @@ export function createSound(sound: boolean, music: boolean) {
     }
   }
   function tuneTimer() {
-    const want = musicOn && !hidden && !!ctx;
+    const want = musicOn && scene && !hidden && !!ctx;
     if (want && !timer) timer = setInterval(schedule, 120);
     if (!want && timer) {
       clearInterval(timer);
@@ -125,6 +127,11 @@ export function createSound(sound: boolean, music: boolean) {
       if (next.music !== undefined) musicOn = next.music;
       if (soundOn || musicOn) this.wake();
       settle();
+    },
+    /** whether a game is on screen and running, which is when the tune may play */
+    setScene(playing: boolean) {
+      scene = playing;
+      tuneTimer();
     },
     setHidden(value: boolean) {
       hidden = value;

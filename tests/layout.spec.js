@@ -29,6 +29,12 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       expect(Math.min(board.w, board.h)).toBeGreaterThan(Math.min(viewport.width, viewport.height) * 0.4);
       expect(stage.y + stage.height).toBeLessThanOrEqual(viewport.height + 1);
       expect(await smallTargets(page)).toEqual([]);
+      // each build spot owns its own area: no two of them touch
+      const touching = await page.evaluate(() => {
+        const c = [...document.querySelectorAll(".spot")].map((el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 }; });
+        return c.flatMap((p, i) => c.slice(i + 1).filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r).map(() => i));
+      });
+      expect(touching).toEqual([]);
       // the ring round a spot near each corner of the board stays on screen and clear to tap
       for (const spot of [0, 12]) {
         await page.locator(`[data-spot="${spot}"]`).click();

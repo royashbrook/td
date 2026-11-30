@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { MapInfo } from "../content/maps.ts";
-  import { DT, MAX_LEVEL, TOWERS } from "../engine/rules.ts";
+  import { DT, MAX_LEVEL, SPOT_SPACING, TOWERS } from "../engine/rules.ts";
   import { build, canStartWave, critterAt, ended, refundOf, sell, startWave, step, towerAt, upgrade, upgradeCost } from "../engine/sim.ts";
   import { TOWER_KINDS, type Ev, type TowerKind, type World } from "../engine/types.ts";
   import type { Sound } from "../lib/sound.ts";
@@ -51,6 +51,7 @@
   // ------------------------------------------------------------------ what the player does
   function choose(i: number) {
     sound.play("tap");
+    selling = false;
     selected = selected === i ? null : i;
   }
   function place(kind: TowerKind) {
@@ -67,7 +68,15 @@
     syncHud();
     onSave();
   }
+  /** selling asks once: the first tap says what it would give back, the second sells */
+  let selling = $state(false);
   function letGo() {
+    if (!selling) {
+      sound.play("tap");
+      selling = true;
+      return;
+    }
+    selling = false;
     if (selected === null || !sell(world, selected)) return;
     sound.play("sell");
     selected = null;
@@ -83,7 +92,9 @@
     onSave();
   }
   function stageTap(e: MouseEvent) {
-    if (!(e.target as HTMLElement).closest("button")) selected = null;
+    const on = (e.target as HTMLElement).closest("button");
+    if (on?.id !== "sell") selling = false;
+    if (!on) selected = null;
   }
 
   // ------------------------------------------------------------------ the loop: real time in, fixed steps out
@@ -175,22 +186,41 @@
   });
 
   // ------------------------------------------------------------------ the ring of choices round a spot
-  const RING = 92, BTN = 72;
+  const BTN = 72, GAP = 6;
+  /**
+   * where the ring of buttons goes round a spot: as close to it as fits, leaning toward the middle of
+   * the board, and never over another build spot or tower, so a tap meant for a neighbour can never
+   * buy something. the buttons stay inside the board area, clear of the counters and the controls
+   */
   function ringAt(i: number, count: number): Pos[] {
     const s = spots[i];
     if (!s) return [];
+    const pad = BTN / 2 + 4, spotR = spotSize / 2;
     const toward = Math.atan2(size.cy - s.y, size.cx - s.x);
-    const spread = count > 2 ? 0.9 : 1.3;
+    const inside = (p: Pos) => p.x >= pad && p.x <= size.w - pad && p.y >= pad && p.y <= size.h - pad;
+    const near = (p: Pos, q: Pos, room: number) => Math.hypot(p.x - q.x, p.y - q.y) < room;
+    const candidates: (Pos & { cost: number })[] = [];
+    for (let r = BTN / 2 + spotR + GAP; r <= 320; r += 6)
+      for (let k = 0; k < 48; k++) {
+        const a = (k / 48) * Math.PI * 2;
+        const off = Math.abs(Math.atan2(Math.sin(a - toward), Math.cos(a - toward)));
+        const p = { x: s.x + Math.cos(a) * r, y: s.y + Math.sin(a) * r, cost: r + off * 30 };
+        if (inside(p)) candidates.push(p);
+      }
+    candidates.sort((a, b) => a.cost - b.cost);
     const out: Pos[] = [];
-    for (let k = 0; k < count; k++) {
-      const a = toward + (k - (count - 1) / 2) * spread;
-      const pad = BTN / 2 + 4;
-      out.push({
-        x: Math.max(pad, Math.min(size.w - pad, s.x + Math.cos(a) * RING)),
-        y: Math.max(pad, Math.min(size.h - pad, s.y + Math.sin(a) * RING)),
-      });
+    for (const strict of [true, false]) {
+      for (const p of candidates) {
+        if (out.length >= count) break;
+        if (out.some((q) => near(p, q, BTN + GAP))) continue;
+        if (strict && spots.some((o, j) => j !== i && near(p, o, BTN / 2 + spotR + GAP))) continue;
+        out.push({ x: p.x, y: p.y });
+      }
+      if (out.length >= count) break;
     }
-    return out;
+    // read round the spot in one direction, so the order of the towers stays the same
+    const angle = (p: Pos) => (Math.atan2(p.y - s.y, p.x - s.x) - toward + Math.PI * 3) % (Math.PI * 2);
+    return out.sort((a, b) => angle(a) - angle(b));
   }
   /** a copy of the tower on a spot as it is now: the world changes in place, so a fresh copy is what tells the screen */
   const look = (i: number, _levels: string) => {
@@ -198,7 +228,9 @@
     return t ? { ...t } : undefined;
   };
   const chosenTower = $derived(selected !== null ? look(selected, hud.levels) : undefined);
-  const spotSize = $derived(Math.max(48, size.tile * 0.95));
+  // never bigger than the gap between two spots, so on a phone each spot still owns its own 44px
+  const spotSize = $derived(Math.max(44, Math.min(size.tile * 0.95, size.tile * SPOT_SPACING - 1)));
+  const labelTop = $derived(size.top >= 52 ? size.top - 46 : size.top + 10);
   const hint = $derived(
     hud.wave === 0 && selected === null
       ? hud.towers === 0 ? "tap a + to build a tower" : "tap start when you are ready"
@@ -240,24 +272,24 @@
     {/each}
 
     {#if selected !== null && spots[selected]}
-      {@const s = spots[selected]}
       {#if chosenTower}
         {@const t = chosenTower}
         {@const cost = upgradeCost(t)}
         {@const [upAt, sellAt] = ringAt(selected, 2)}
-        <span class="ring-label" style:left={`${s.x}px`} style:top={`${Math.max(28, s.y - spotSize / 2 - 4)}px`}>{skin.names.towers[t.kind]} · level {t.level + 1}</span>
+        <span class="ring-label" style:top={`${labelTop}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
         <button id="upgrade" class="ring-btn" style:left={`${upAt.x}px`} style:top={`${upAt.y}px`} disabled={cost === null || hud.coins < cost}
           aria-label={cost === null ? "top level" : `make it better, ${cost} coins`} onclick={better}>
           <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[t.kind], Math.min(MAX_LEVEL, t.level + 1))} /></span>
           <span class="price">{#if cost === null}top{:else}{@html coin}{cost}{/if}</span>
         </button>
-        <button id="sell" class="ring-btn sell" style:left={`${sellAt.x}px`} style:top={`${sellAt.y}px`} aria-label={`sell it, get ${refundOf(t)} coins back`} onclick={letGo}>
-          <span class="icon">{@html coin}</span>
-          <span class="price">+{refundOf(t)}</span>
+        <button id="sell" class="ring-btn sell" class:sure={selling} style:left={`${sellAt.x}px`} style:top={`${sellAt.y}px`}
+          aria-label={selling ? `yes, sell it for ${refundOf(t)} coins` : `sell it for ${refundOf(t)} coins`} onclick={letGo}>
+          <span class="word">{selling ? "yes, sell" : "sell"}</span>
+          <span class="price">{@html coin}{refundOf(t)}</span>
         </button>
       {:else}
         {@const at = ringAt(selected, TOWER_KINDS.length)}
-        <span class="ring-label" style:left={`${s.x}px`} style:top={`${Math.max(28, s.y - spotSize / 2 - 4)}px`}>pick a tower</span>
+        <span class="ring-label" style:top={`${labelTop}px`}>pick a tower</span>
         {#each TOWER_KINDS as kind, k (kind)}
           <button class="ring-btn" id={`build-${kind}`} data-kind={kind} style:left={`${at[k].x}px`} style:top={`${at[k].y}px`}
             disabled={hud.coins < TOWERS[kind].cost} aria-label={`${skin.names.towers[kind]}, ${TOWERS[kind].cost} coins`} onclick={() => place(kind)}>
@@ -267,7 +299,7 @@
         {/each}
       {/if}
     {/if}
-    {#if hint}<span class="hint" style:top={`${size.top >= 52 ? size.top - 46 : size.top + 10}px`}>{hint}</span>{/if}
+    {#if hint}<span class="hint" style:top={`${labelTop}px`}>{hint}</span>{/if}
     {#if toast}<span class="toast" role="status" style:top={`${size.h - size.bottom >= 52 ? size.bottom + 10 : size.bottom - 46}px`}>{toast}</span>{/if}
   </div>
 

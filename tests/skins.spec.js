@@ -52,7 +52,7 @@ test("the board is drawn in the skin's own art, with its own names, and the game
   await page.waitForTimeout(200);
   expect(await boardPaint(page)).not.toBe(garden);
   await expect(page.locator('[data-spot="0"]')).toHaveAttribute("aria-label", "bubble cannon, level 1");
-  await expect(page.locator("#snacks")).toHaveAttribute("aria-label", "10 moon pies left");
+  await expect(page.locator("#snacks")).toHaveAttribute("aria-label", "10 star snacks left");
   const after = (await state(page)).run;
   expect(after.towers).toEqual(before.towers);
   expect(after.coins).toBe(before.coins);

@@ -263,11 +263,13 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 .ring-btn .icon { width: 40px; height: 40px; }
 .ring-btn .price { display: inline-flex; align-items: center; gap: 2px; }
 .ring-btn .price svg { width: 14px; height: 14px; }
-.ring-btn.sell { border-color: var(--coin-edge); }
+.ring-btn .word { font-size: 0.8rem; }
+.ring-btn.sell.sure { background: var(--accent); color: var(--ink-on-accent); }
 .ring-label {
   position: absolute;
   z-index: 6;
-  transform: translate(-50%, -100%);
+  left: 50%;
+  transform: translateX(-50%);
   padding: 3px 10px;
   border-radius: var(--radius-round);
   background: var(--surface-raised);

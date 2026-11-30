@@ -28,7 +28,7 @@ export const space: Skin = {
     towers: { splash: "bubble cannon", slow: "tractor beam", pop: "star sprinkler", zap: "twinkle beeper" },
     critters: { normal: "blob", quick: "zippy blob", tough: "big blob", flyer: "comet", boss: "giant blob" },
     home: "moon base",
-    snacks: "moon pies",
+    snacks: "star snacks",
   },
   ground: {
     base: "#232a5c",

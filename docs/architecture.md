@@ -42,20 +42,28 @@ artifact. plain svelte, no sveltekit.
 
 ## the game
 
-- towers: splash (one critter at a time), slow (everything walking near it goes slow for a second),
-  pop (a slow burst that shoos a whole bunch, but not flyers), zap (far, fast and weak). each has three
-  upgrades shown as pips; selling gives back three quarters of every coin put in.
-- critters: normal, quick, tough, flyer (above slow and pop) and a big one at the end of every map
-  that takes three snacks if it gets home.
-- a tower goes after the critter in reach that is nearest home.
-- waves start on a tap. the next may be started early once the last has all come out. 2x runs two
+- towers: splash (one critter at a time), slow (everything near it goes slow for a second, flyers too,
+  and gets a little shooing), pop (a burst that shoos a whole bunch on the ground, never flyers), zap
+  (the longest reach, quick and light). each has three upgrades shown as pips; selling gives back three
+  quarters of every coin put in, and asks once first ("sell the sprinkler for 67 coins?").
+- critters: normal, quick, tough, flyer (above pop) and a big one at the end of every map that takes
+  three snacks if it gets home.
+- a tower goes after the critter in reach that is nearest home, never one already shooed that step.
+- waves start on a tap, and only once the board is clear: start wave is never lit while critters are
+  walking, so a young player who presses it whenever it lights can never hurt herself. 2x runs two
   steps per step of time. each wave takes more shooing than the last by the map's own ramp.
+- the ring of towers round a spot is placed so no button sits over another spot, a tower, the counters
+  or the controls; a tap meant for a neighbour can never buy something.
+- the tune plays only while a game is on screen and running. a tap on the menu, about or how to play
+  makes no sound.
 - a hidden page, an open sheet or a turn of the ipad never advances the game.
 
 ## saves
 
 `<id>:progress` (stars per map), `<id>:settings` (skin, sound, music) and `<id>:run` (the whole world
-of a game under way) in localStorage. every slot is read through a full check and refused whole if
+of a game under way, with a fingerprint of the map layout it was started on) in localStorage. a game
+saved on a map that has since changed in an update is put aside like any unreadable save and only that
+game starts fresh, with a note that the stars are safe. every slot is read through a full check and refused whole if
 anything is off. a slot that cannot be read (a broken write, a newer version) is copied to
 `<id>:kept:<slot>` (or `:2`, `:3`, never over an earlier one) before anything new is written there; if
 the copy cannot be made, that slot is never written. a full or blocked store shows a plain note and
@@ -65,8 +73,11 @@ the game plays on. a finished game is cleared, so play never offers it again.
 
 `npm run verify` plays every map with a simple bot through the same calls the screen makes: the bot
 must win, a player who builds nothing must lose, two runs on one seed must end the same, and a game
-saved half way and loaded back must end exactly as one that never stopped. it also prints how a
-two-tower player does and how many snacks each wave took, which is the balance readout.
+saved half way and loaded back must end exactly as one that never stopped. it also gates the balance: 40 young players
+who build anything they can pay for on any free spot, each with her own dice, must win the first two
+maps at least 85% of the time, the next three at least 60%, and the last three between 30% and 85%;
+no map may be more than 10 points easier than the one before or 25 points harder; and each tower alone
+must win the first map at least half the time.
 
 `bash scripts/gate.sh` runs the whole local gate against a fresh clone of the committed tree: npm ci,
 type check, the token contract, unit tests, the verifier, build, playwright on both engines, and the
