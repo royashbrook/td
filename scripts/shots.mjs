@@ -47,7 +47,8 @@ try {
       await page.waitForTimeout(4000);
       await spots.nth(2).click();
       await page.locator("#build-splash").click({ timeout: 20000 });
-      await page.waitForTimeout(3000);
+      await page.locator("#go").click({ timeout: 20000 });
+      await page.waitForTimeout(2500);
       await spots.nth(3).click();
       await page.waitForTimeout(150);
       await page.screenshot({ path: `${out}/${skin}-${turn}-play.png` });

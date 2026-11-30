@@ -88,7 +88,8 @@ export function paintBoard(ctx: CanvasRenderingContext2D, map: MapDef, skin: Ski
     }
   // where they come in: two little arrows just inside the edge
   ctx.strokeStyle = skin.road.edge;
-  ctx.lineWidth = T * 0.09;
+  ctx.lineWidth = T * 0.07;
+  ctx.globalAlpha = 0.6;
   for (const t of tracks) {
     const a = t.points[0], b = t.points[1];
     const seg = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / seg, dy = (b.y - a.y) / seg;
@@ -101,6 +102,7 @@ export function paintBoard(ctx: CanvasRenderingContext2D, map: MapDef, skin: Ski
       ctx.stroke();
     }
   }
+  ctx.globalAlpha = 1;
   if (opts.spots) for (const s of map.spots) paintSpot(ctx, skin, X(s.x), Y(s.y), T, false);
   if (opts.home) paintSprite(ctx, skin.home, X(homeOf(map).x), Y(homeOf(map).y), T * 1.9, { calm: true });
   ctx.restore();

@@ -210,7 +210,7 @@
 <div class="play" data-phase={hud.phase}>
   <div class="hud">
     <button id="pause" class="iconbtn secondary" aria-label="pause" onclick={onPause}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.pause} /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.pause} /></svg><span class="wide-only" aria-hidden="true">pause</span>
     </button>
     <span class="count" id="snacks" role="img" aria-label={`${hud.snacks} ${skin.names.snacks} left`}>
       <span class="icon"><Art paint={(c) => paintIcon(c, skin.home, 0, 0)} /></span>{hud.snacks}

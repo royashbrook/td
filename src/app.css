@@ -193,7 +193,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 150px), 1fr)); gap: 12px; }
 .mapbtn { display: flex; flex-direction: column; gap: 4px; align-items: stretch; padding: 8px; width: 100%; min-width: 0; background: var(--surface-raised); }
 .mapbtn .pic { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-sunk); }
-.mapbtn .name { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mapbtn .name { font-size: 0.95rem; line-height: 1.15; min-height: 2.3em; display: grid; place-items: center; text-align: center; }
 .mapbtn:disabled .pic { filter: grayscale(0.8); }
 .mapbtn .lock { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); color: var(--surface-raised); }
 .mapbtn .lock svg { width: 40px; height: 40px; stroke: currentColor; }
@@ -224,6 +224,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 .coin-icon path { fill: none; stroke: var(--coin-edge); stroke-width: 2; }
 .wave-count { font-weight: 800; color: var(--ink-dim); padding: 0 6px; white-space: nowrap; }
 .hud .grow { flex: 1 1 auto; }
+.wide-only { display: none; }
 .stage { grid-area: stage; position: relative; min-height: 0; min-width: 0; margin: 0 6px; overflow: hidden; touch-action: manipulation; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .controls { grid-area: controls; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 10px 12px; }
@@ -298,6 +299,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
   .stage { margin: 8px 0 8px 8px; }
   .hud { flex-direction: column; align-items: stretch; padding: 18px 10px 0; }
   .hud .grow { display: none; }
+  .wide-only { display: inline; }
   .controls { flex-direction: column; align-items: stretch; padding: 0 10px 12px; }
   .go { min-width: 0; }
 }
@@ -356,5 +358,6 @@ dialog.sheet::backdrop { background: var(--scrim); }
 .guide { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .guide-row { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; }
 .guide-icon { flex: none; width: 48px; height: 48px; border-radius: var(--radius-sm); background: var(--surface-sunk); }
+.ring-btn:not(:disabled) { border-color: var(--accent-dim); }
 .ring-btn:disabled { opacity: 1; }
 .ring-btn:disabled .icon, .ring-btn:disabled .price { opacity: 0.45; }
