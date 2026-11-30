@@ -10,6 +10,8 @@ export const MAX_LEVEL = 3;
 export const REFUND = 0.75;
 export const PATH_HALF = 0.42;
 export const SPOT_RADIUS = 0.4;
+/** build spots are at least this far apart, so on a phone each one still owns a 44px finger */
+export const SPOT_SPACING = 1.45;
 
 export interface TowerRule {
   cost: number;
@@ -31,10 +33,14 @@ export interface TowerRule {
 }
 
 export const TOWERS: Record<TowerKind, TowerRule> = {
-  splash: { cost: 50, up: [40, 60, 90], range: [2.3, 2.5, 2.7, 2.9], reload: [0.8, 0.7, 0.6, 0.5], dmg: [4, 6, 9, 13], area: [0, 0, 0, 0], slowBy: [1, 1, 1, 1], slowFor: 0, speed: 9, air: true },
-  slow: { cost: 60, up: [45, 65, 90], range: [1.8, 2.0, 2.2, 2.4], reload: [0.5, 0.5, 0.5, 0.5], dmg: [0, 0.4, 0.8, 1.2], area: [0, 0, 0, 0], slowBy: [0.55, 0.47, 0.4, 0.33], slowFor: 1, speed: 0, air: false },
-  pop: { cost: 80, up: [60, 85, 120], range: [2.2, 2.4, 2.6, 2.8], reload: [2.0, 1.8, 1.6, 1.4], dmg: [8, 12, 17, 24], area: [1.0, 1.15, 1.3, 1.45], slowBy: [1, 1, 1, 1], slowFor: 0, speed: 6, air: false },
-  zap: { cost: 70, up: [50, 75, 100], range: [3.2, 3.5, 3.8, 4.1], reload: [0.25, 0.22, 0.19, 0.16], dmg: [1, 1.5, 2.2, 3], area: [0, 0, 0, 0], slowBy: [1, 1, 1, 1], slowFor: 0, speed: 0, air: true },
+  // steady, one critter at a time, up in the air too
+  splash: { cost: 50, up: [40, 60, 90], range: [2.3, 2.5, 2.7, 2.9], reload: [0.8, 0.7, 0.6, 0.5], dmg: [4.5, 7, 10, 14], area: [0, 0, 0, 0], slowBy: [1, 1, 1, 1], slowFor: 0, speed: 9, air: true },
+  // everything near it goes slow, flyers too, and gets a little shooing while it does
+  slow: { cost: 50, up: [40, 60, 85], range: [1.9, 2.1, 2.3, 2.5], reload: [0.5, 0.5, 0.5, 0.5], dmg: [0.8, 1.2, 1.7, 2.3], area: [0, 0, 0, 0], slowBy: [0.55, 0.47, 0.4, 0.33], slowFor: 1, speed: 0, air: true },
+  // a burst that shoos a whole bunch on the ground
+  pop: { cost: 65, up: [50, 75, 105], range: [2.2, 2.4, 2.6, 2.8], reload: [1.5, 1.4, 1.3, 1.2], dmg: [9, 13, 18, 25], area: [1.0, 1.15, 1.3, 1.45], slowBy: [1, 1, 1, 1], slowFor: 0, speed: 6, air: false },
+  // the longest reach, quick little goes, air too
+  zap: { cost: 65, up: [50, 75, 100], range: [3.2, 3.5, 3.8, 4.1], reload: [0.22, 0.2, 0.18, 0.16], dmg: [1.2, 1.7, 2.4, 3.2], area: [0, 0, 0, 0], slowBy: [1, 1, 1, 1], slowFor: 0, speed: 0, air: true },
 };
 
 export interface CritterRule {
@@ -54,7 +60,7 @@ export const CRITTERS: Record<CritterKind, CritterRule> = {
   quick: { hp: 7, speed: 1.8, coins: 4, takes: 1, flies: false, size: 0.28 },
   tough: { hp: 36, speed: 0.65, coins: 8, takes: 1, flies: false, size: 0.4 },
   flyer: { hp: 10, speed: 1.25, coins: 5, takes: 1, flies: true, size: 0.3 },
-  boss: { hp: 220, speed: 0.45, coins: 60, takes: 3, flies: false, size: 0.62 },
+  boss: { hp: 140, speed: 0.45, coins: 60, takes: 3, flies: false, size: 0.62 },
 };
 
 /** each wave takes a little more shooing than the last, by the map's own ramp */

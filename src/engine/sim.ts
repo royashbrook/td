@@ -13,10 +13,22 @@ export function tracksOf(map: MapDef): Track[] {
 }
 export const homeOf = (map: MapDef) => map.paths[0][map.paths[0].length - 1];
 
+/**
+ * a short fingerprint of everything a game in progress depends on in its map: the paths, the spots,
+ * the waves, the coins, the snacks and the ramp. a saved game only loads on the same layout
+ */
+export function layoutOf(map: MapDef): string {
+  const s = JSON.stringify([map.id, map.paths, map.spots, map.waves, map.coins, map.snacks, map.ramp]);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36);
+}
+
 export function createWorld(map: MapDef, seed: number): World {
   return {
     v: 1,
     map: map.id,
+    layout: layoutOf(map),
     seed: seed >>> 0,
     rng: seed >>> 0,
     step: 0,
@@ -85,9 +97,12 @@ export function sell(w: World, spot: number): boolean {
   w.towers = w.towers.filter((x) => x !== t);
   return true;
 }
-/** the next wave can start once the one before it has all come out */
+/**
+ * the next wave can start only once the board is clear: the button is never lit while critters are
+ * still walking, so pressing it whenever it lights can never hurt
+ */
 export function canStartWave(w: World, map: MapDef): boolean {
-  return !ended(w) && w.pending.length === 0 && w.wave < map.waves.length;
+  return w.phase === "ready" && w.pending.length === 0 && w.critters.length === 0 && w.wave < map.waves.length;
 }
 export function startWave(w: World, map: MapDef): boolean {
   if (!canStartWave(w, map)) return false;
@@ -119,7 +134,8 @@ export function inRange(map: MapDef, t: Tower, c: Critter): boolean {
 export function targetOf(w: World, map: MapDef, t: Tower): Critter | undefined {
   let best: Critter | undefined, bestLeft = Infinity;
   for (const c of w.critters) {
-    if (!inRange(map, t, c)) continue;
+    // one already shooed this step is going poof: no tower spends its go on it
+    if (c.hp <= 0 || !inRange(map, t, c)) continue;
     const l = left(map, c);
     if (l < bestLeft) { best = c; bestLeft = l; }
   }

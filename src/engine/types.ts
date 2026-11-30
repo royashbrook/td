@@ -74,6 +74,8 @@ export type Phase = "ready" | "wave" | "won" | "lost";
 export interface World {
   v: 1;
   map: string;
+  /** the map layout this game was started on, see layoutOf */
+  layout: string;
   seed: number;
   rng: number;
   step: number;

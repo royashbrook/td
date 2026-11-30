@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAPS } from "../src/content/maps.ts";
 import { CRITTERS, HZ, TOWERS, starsFor } from "../src/engine/rules.ts";
-import { loadWorld, saveWorld } from "../src/engine/save.ts";
+import { loadWorld, saveWorld, staleLayout } from "../src/engine/save.ts";
 import {
   build, canBuild, canStartWave, createWorld, critterAt, fingerprint, refundOf, sell, startWave, stars, step, targetOf, towerAt, upgrade,
 } from "../src/engine/sim.ts";
@@ -34,17 +34,32 @@ const place = (w, kind, d, hp = CRITTERS[kind].hp) => {
 };
 
 test("a tower costs its price, needs a free spot and the coins for it", () => {
-  const map = line({ coins: 120 });
+  const start = TOWERS.splash.cost + TOWERS.zap.cost;
+  const map = line({ coins: start });
   const w = createWorld(map, 1);
   assert.equal(build(w, map, 0, "splash"), true);
-  assert.equal(w.coins, 120 - TOWERS.splash.cost);
+  assert.equal(w.coins, start - TOWERS.splash.cost);
   assert.equal(build(w, map, 0, "zap"), false, "the spot is taken");
   assert.equal(build(w, map, 9, "zap"), false, "no such spot");
-  assert.equal(canBuild(w, map, 1, "pop"), false, "70 coins left, a pop costs 80");
-  assert.equal(build(w, map, 1, "zap"), true, "70 coins is just enough for a zap");
+  w.coins -= 1;
+  assert.equal(canBuild(w, map, 1, "zap"), false, "one coin short");
+  w.coins += 1;
+  assert.equal(build(w, map, 1, "zap"), true, "just enough");
   assert.equal(w.coins, 0);
   assert.equal(build(w, map, 2, "splash"), false, "no coins left");
   assert.equal(w.towers.length, 2);
+});
+
+test("a tower never spends its go on a critter already shooed this step", () => {
+  const map = line();
+  const w = createWorld(map, 1);
+  build(w, map, 1, "zap");
+  build(w, map, 2, "zap");
+  const front = place(w, "normal", 8, 0.5);
+  const back = place(w, "tough", 7.5, 100);
+  run(w, map, 1);
+  assert.ok(!w.critters.includes(front), "the first went poof");
+  assert.ok(back.hp < 100, "the second zap went to the one still there");
 });
 
 test("a tower goes after the critter in reach that is nearest home, and none out of reach", () => {
@@ -86,7 +101,7 @@ test("a pop burst shoos every walking critter near where it lands, and never a f
   assert.equal(flyer.hp, 100, "the flyer is above it all");
 });
 
-test("slow slows every walker in reach, and flyers fly on at full speed", () => {
+test("slow slows every critter in reach, flyers too, and shoos them a little", () => {
   const map = line();
   const w = createWorld(map, 1);
   build(w, map, 1, "slow");
@@ -98,8 +113,23 @@ test("slow slows every walker in reach, and flyers fly on at full speed", () => 
   run(free, map, HZ);
   assert.ok(walker.slowUntil > w.step - 1, "the walker is slowed");
   assert.ok(walker.d < alone.d - 0.3, `slowed walker ${walker.d.toFixed(2)} behind ${alone.d.toFixed(2)}`);
-  assert.equal(flyer.slowBy, 1);
-  assert.ok(Math.abs(flyer.d - (6.5 + CRITTERS.flyer.speed)) < 0.05, "the flyer kept its speed");
+  assert.ok(flyer.d < 6.5 + CRITTERS.flyer.speed - 0.3, "the flyer is slowed too");
+  assert.ok(walker.hp < 100 && flyer.hp < 100, "a little shooing while it slows");
+});
+
+test("a weaker slow never takes over from a stronger one, it only keeps it going", () => {
+  const map = line({ spots: [{ x: 6, y: 5 }, { x: 6, y: 7 }] });
+  const w = createWorld(map, 1);
+  build(w, map, 0, "slow");
+  for (let i = 0; i < 3; i++) upgrade(w, 0);
+  build(w, map, 1, "slow");
+  const c = place(w, "tough", 7, 1000);
+  run(w, map, 3);
+  assert.equal(c.slowBy, TOWERS.slow.slowBy[3], "the strongest slow holds");
+});
+
+test("at least two towers can reach critters that fly", () => {
+  assert.ok(Object.values(TOWERS).filter((t) => t.air).length >= 2);
 });
 
 test("zap reaches far, goes often, and shoos a little at a time", () => {
@@ -160,13 +190,15 @@ test("a wave brings out its critters on time, one wave at a time, and the last o
   assert.equal(w.critters.length, 1);
   run(w, map, HZ * 2);
   assert.equal(w.critters.length, 3, "a second apart");
-  assert.equal(canStartWave(w, map), true, "all out, so the next may start early");
+  assert.equal(canStartWave(w, map), false, "all out, but still walking: the next wave waits");
+  assert.equal(startWave(w, map), false);
   // clear them by hand and the wave is done, with a bonus
   for (const c of w.critters) c.hp = 0;
   const coins = w.coins;
   const ev = run(w, map, 1);
   assert.ok(ev.some((e) => e.t === "cleared"));
   assert.equal(w.phase, "ready");
+  assert.equal(canStartWave(w, map), true, "a clear board, so the next wave may come");
   assert.ok(w.coins > coins + 3 * CRITTERS.normal.coins);
   startWave(w, map);
   assert.deepEqual(w.pending.map((s) => s.kind), ["quick", "quick", "tough"]);
@@ -184,7 +216,9 @@ test("later waves take more shooing, by the map's ramp", () => {
   startWave(w, map);
   const first = w.pending[0].hp;
   run(w, map, 1);
-  startWave(w, map);
+  for (const c of w.critters) c.hp = 0;
+  run(w, map, 1);
+  assert.equal(startWave(w, map), true);
   assert.equal(w.pending[0].hp, first * 1.5);
 });
 
@@ -283,6 +317,23 @@ test("a game saved part way loads back whole and plays on exactly the same", () 
   run(w, map, 400);
   run(back.world, map, 400);
   assert.equal(fingerprint(back.world), fingerprint(w));
+});
+
+test("a game saved on a map whose layout has changed is refused, and known as changed", () => {
+  const map = MAPS[2];
+  const w = createWorld(map, 3);
+  build(w, map, 0, "splash");
+  const raw = saveWorld(w);
+  const moved = { ...map, paths: [map.paths[0].map((p, i) => (i === 2 ? { x: p.x + 1, y: p.y } : p))] };
+  const changed = MAPS.map((m) => (m === map ? moved : m));
+  assert.equal(loadWorld(raw, changed), null);
+  assert.equal(staleLayout(raw, changed), true);
+  assert.equal(staleLayout(raw, MAPS), false);
+  assert.ok(loadWorld(raw, MAPS));
+  for (const field of ["spots", "waves", "coins", "snacks", "ramp"]) {
+    const other = { ...map, [field]: field === "spots" ? map.spots.slice(1) : field === "waves" ? map.waves.slice(1) : map[field] + 1 };
+    assert.equal(loadWorld(raw, MAPS.map((m) => (m === map ? other : m))), null, field);
+  }
 });
 
 test("a save that is not exactly right is refused whole", () => {

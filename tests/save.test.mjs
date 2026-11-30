@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { MAPS } from "../src/content/maps.ts";
 import { saveWorld } from "../src/engine/save.ts";
 import { build, createWorld, startWave, step } from "../src/engine/sim.ts";
-import { KEYS, clearSlot, keepAside, openAll, unlocked, writeSlot } from "../src/lib/saves.ts";
+import { KEYS, clearSlot, keepAside, mapChanged, openAll, unlocked, writeSlot } from "../src/lib/saves.ts";
 
 /** a store in memory that can be told to refuse */
 function memory(entries = {}, { refuseWrites = false, broken = false } = {}) {
@@ -123,4 +123,17 @@ test("stars that make no sense are refused whole", () => {
     const store = memory({ [KEYS.progress]: JSON.stringify(bad) });
     assert.equal(openAll(MAPS, "garden", store).progress.state, "kept", JSON.stringify(bad));
   }
+});
+
+test("a game in progress on a map that has changed is put aside, and only that: the stars stay", async () => {
+  const map = MAPS[3];
+  const w = createWorld(map, 4);
+  const store = memory({ [KEYS.run]: saveWorld(w), [KEYS.progress]: JSON.stringify({ v: 1, stars: { "first-steps": 3 } }) });
+  const changed = MAPS.map((m) => (m === map ? { ...m, coins: m.coins + 5 } : m));
+  const s = openAll(changed, "garden", store);
+  assert.equal(s.run.value, null);
+  assert.equal(s.run.state, "kept");
+  assert.equal(mapChanged(s.run, changed), true);
+  assert.equal(s.progress.value.stars["first-steps"], 3);
+  assert.equal(mapChanged(openAll(MAPS, "garden", memory({ [KEYS.run]: "{broken" })).run, MAPS), false, "a broken save is not a changed map");
 });

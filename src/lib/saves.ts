@@ -3,7 +3,7 @@
 // aside under its own key before anything is written there, and if the copy cannot be made the slot
 // is never written at all.
 import game from "../../game.json" with { type: "json" };
-import { loadWorld } from "../engine/save.ts";
+import { loadWorld, staleLayout } from "../engine/save.ts";
 import type { MapDef, World } from "../engine/types.ts";
 import { tryRead, tryRemove, tryWrite, type Store } from "./storage.ts";
 
@@ -23,7 +23,7 @@ export interface Run<M extends MapDef = MapDef> { world: World; map: M }
  * `keptAs`. stuck: it could not be read or kept, so it is left alone. blocked: no store at all
  */
 export type SlotState = "ok" | "empty" | "kept" | "stuck" | "blocked";
-export interface Slot<T> { key: string; value: T; state: SlotState; keptAs?: string }
+export interface Slot<T> { key: string; value: T; state: SlotState; keptAs?: string; raw?: string }
 export const writable = (s: Slot<unknown>) => s.state === "ok" || s.state === "empty" || s.state === "kept";
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -73,7 +73,7 @@ export function openSlot<T>(name: keyof typeof KEYS, parse: (raw: string) => T |
   const value = parse(raw);
   if (value !== null) return { key, value, state: "ok" };
   const keptAs = keepAside(name, raw, store);
-  return keptAs ? { key, value: fallback(), state: "kept", keptAs } : { key, value: fallback(), state: "stuck" };
+  return keptAs ? { key, value: fallback(), state: "kept", keptAs, raw } : { key, value: fallback(), state: "stuck", raw };
 }
 
 /** writes a slot that may be written, and says whether it stuck */
@@ -94,6 +94,9 @@ export function openAll<M extends MapDef>(maps: readonly M[], defaultSkin: strin
     run: openSlot<Run<M> | null>("run", (raw) => loadWorld(raw, maps), () => null, store),
   };
 }
+
+/** the game in progress was on a map that has changed since: only that game starts fresh */
+export const mapChanged = (run: Slot<unknown>, maps: readonly MapDef[]) => run.raw !== undefined && staleLayout(run.raw, maps);
 
 /** a map is open once the one before it has a star. the first is always open */
 export const unlocked = (maps: readonly MapDef[], p: Progress, i: number) => i === 0 || (p.stars[maps[i - 1].id] ?? 0) > 0;
