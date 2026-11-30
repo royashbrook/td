@@ -180,12 +180,15 @@ test("start wave stays off the whole time a wave is walking, and lights again on
   // every critter of the wave is out and some are still walking: the button must not invite a tap
   await expect.poll(async () => { const r = await run(page); return (r.pending ?? 0) === 0 && r.critters > 0; }, { timeout: 20000 }).toBe(true);
   await expect(page.locator("#go")).toBeDisabled();
-  let lit = false;
-  while ((await run(page)).critters > 0) {
-    if (await page.locator("#go").isEnabled()) lit = true;
+  // critters on the board and the button, read in the same moment, every tenth of a second until it clears
+  let lit = 0;
+  for (;;) {
+    const now = await page.evaluate(() => ({ walking: window.__game.state().run.critters, lit: !document.querySelector("#go").disabled }));
+    if (!now.walking) break;
+    if (now.lit) lit++;
     await page.waitForTimeout(100);
   }
-  expect(lit).toBe(false);
+  expect(lit).toBe(0);
   await expect(page.locator("#go")).toBeEnabled({ timeout: 2000 });
 });
 
