@@ -91,7 +91,9 @@ test("the game's name lives in game.json, and the few files that must repeat it 
   assert.match(wrangler, new RegExp(`"pattern": "${game.host.replaceAll(".", "\\.")}"`));
   const mirrors = new Set(["game.json", "package.json", "package-lock.json", "wrangler.jsonc"]);
   const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
-  const said = tracked.filter((f) => !mirrors.has(f) && !/\.png$/.test(f) && readFileSync(f, "utf8").toLowerCase().includes(game.id));
+  // the id is short enough to sit inside ordinary words (stdio), so it counts only as a whole word
+  const spells = (text) => new RegExp(`\\b${game.id}\\b`, "i").test(text) || text.toLowerCase().includes(game.name.toLowerCase());
+  const said = tracked.filter((f) => !mirrors.has(f) && !/\.png$/.test(f) && spells(readFileSync(f, "utf8")));
   assert.deepEqual(said, [], "no other file spells the name out");
 });
 

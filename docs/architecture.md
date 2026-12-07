@@ -1,6 +1,6 @@
 # architecture note
 
-**stage:** prototype, 0.x, working name only. the name, the one-line about and the hostname live in
+**stage:** prototype, 0.x. the name, the id, the one-line about and the hostname live in
 `game.json` and nowhere else: the page title, the manifest, the about sheet, the worker's cache name
 and the storage keys all read it from there. `package.json` and `wrangler.jsonc` have to spell it out
 themselves, and a unit test fails if they drift from `game.json` or if any other file spells it.
