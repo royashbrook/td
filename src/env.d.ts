@@ -1,3 +1,4 @@
 declare const __APP_VERSION__: string;
 declare const __BUILD_ID__: string;
 declare const __SOURCE_SHA__: string;
+declare const __GAME_ID__: string;

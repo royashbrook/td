@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const game = JSON.parse(readFileSync("game.json", "utf8")) as { id: string; name: string; about: string };
 const ETHOS = "no ads, no lives, no timers, nothing to buy, no accounts, no cookies, nothing sold or shared.";
 const description = `${game.name}: ${game.about} ${ETHOS}`;
-const SURFACE = "#eef7e4";
+const SURFACE = "#f1f8e6";
 const manifest = {
   id: "/",
   name: game.name,
@@ -50,6 +50,7 @@ export default defineConfig({
     },
   ],
   define: {
+    __GAME_ID__: JSON.stringify(game.id),
     __APP_VERSION__: JSON.stringify(process.env.GAME_VERSION || "development"),
     __BUILD_ID__: JSON.stringify(process.env.GAME_BUILD || "development"),
     __SOURCE_SHA__: JSON.stringify(process.env.GAME_SOURCE || "development"),

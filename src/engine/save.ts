@@ -1,6 +1,7 @@
 // a game in progress, to and from plain text. everything is checked on the way back in and a save
 // that is not exactly right is refused whole: a half-read game is worse than a fresh one.
 import { MAX_LEVEL } from "./rules.ts";
+import { layoutOf } from "./sim.ts";
 import { CRITTER_KINDS, TOWER_KINDS, type Critter, type MapDef, type Phase, type Shot, type Spawn, type Tower, type World } from "./types.ts";
 
 export const RUN_VERSION = 1;
@@ -9,13 +10,24 @@ export function saveWorld(w: World): string {
   return JSON.stringify(w);
 }
 
+/** a game saved on a map whose layout has since changed: it cannot be played on, but it is no fault */
+export function staleLayout(raw: string, maps: readonly MapDef[]): boolean {
+  try {
+    const v = JSON.parse(raw);
+    const map = maps.find((m) => m.id === v?.map);
+    return v?.v === RUN_VERSION && !!map && v.layout !== layoutOf(map);
+  } catch {
+    return false;
+  }
+}
+
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const int = (v: unknown, lo = 0, hi = Number.MAX_SAFE_INTEGER): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const PHASES: Phase[] = ["ready", "wave", "won", "lost"];
 
 /** the world in this text, if it is a whole, sensible game on one of these maps */
-export function loadWorld(raw: string, maps: readonly MapDef[]): { world: World; map: MapDef } | null {
+export function loadWorld<M extends MapDef>(raw: string, maps: readonly M[]): { world: World; map: M } | null {
   let v: unknown;
   try {
     v = JSON.parse(raw);
@@ -24,7 +36,7 @@ export function loadWorld(raw: string, maps: readonly MapDef[]): { world: World;
   }
   if (!obj(v) || v.v !== RUN_VERSION) return null;
   const map = maps.find((m) => m.id === v.map);
-  if (!map) return null;
+  if (!map || v.layout !== layoutOf(map)) return null;
   if (!int(v.seed, 0, 0xffffffff) || !int(v.rng, 0, 0xffffffff) || !int(v.step)) return null;
   if (typeof v.phase !== "string" || !PHASES.includes(v.phase as Phase)) return null;
   if (!int(v.coins) || !int(v.snacks, 0, map.snacks) || !int(v.wave, 0, map.waves.length) || !int(v.nextId, 1)) return null;
@@ -57,7 +69,7 @@ export function loadWorld(raw: string, maps: readonly MapDef[]): { world: World;
     shots.push({ id: s.id, kind: s.kind as Shot["kind"], x: s.x as number, y: s.y as number, target: s.target, tx: s.tx as number, ty: s.ty as number, speed: s.speed as number, dmg: s.dmg as number, area: s.area as number });
   }
   const world: World = {
-    v: RUN_VERSION, map: map.id, seed: v.seed, rng: v.rng, step: v.step, phase: v.phase as Phase,
+    v: RUN_VERSION, map: map.id, layout: v.layout as string, seed: v.seed, rng: v.rng, step: v.step, phase: v.phase as Phase,
     coins: v.coins, snacks: v.snacks, wave: v.wave, pending, critters, towers, shots, nextId: v.nextId,
   };
   return { world, map };

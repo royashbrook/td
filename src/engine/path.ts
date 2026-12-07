@@ -1,4 +1,4 @@
-import { BOARD, PATH_HALF, SPOT_RADIUS } from "./rules.ts";
+import { BOARD, PATH_HALF, SPOT_RADIUS, SPOT_SPACING } from "./rules.ts";
 import type { Pt } from "./types.ts";
 
 export interface Track {
@@ -76,7 +76,7 @@ export function spotsFor(paths: Pt[][], count: number): Pt[] {
   const chosen: Pt[] = [];
   for (const c of candidates) {
     if (chosen.length >= count) break;
-    if (chosen.every((q) => Math.hypot(q.x - c.p.x, q.y - c.p.y) >= 1.4)) chosen.push(c.p);
+    if (chosen.every((q) => Math.hypot(q.x - c.p.x, q.y - c.p.y) >= SPOT_SPACING)) chosen.push(c.p);
   }
   // read in order down the board, so spot numbers mean something to a person reading a save
   return chosen.sort((a, b) => a.y - b.y || a.x - b.x);
