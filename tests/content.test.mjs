@@ -91,8 +91,13 @@ test("the game's name lives in game.json, and the few files that must repeat it 
   assert.match(wrangler, new RegExp(`"pattern": "${game.host.replaceAll(".", "\\.")}"`));
   const mirrors = new Set(["game.json", "package.json", "package-lock.json", "wrangler.jsonc"]);
   const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
-  // the id is short enough to sit inside ordinary words (stdio), so it counts only as a whole word
-  const spells = (text) => new RegExp(`\\b${game.id}\\b`, "i").test(text) || text.toLowerCase().includes(game.name.toLowerCase());
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // the id is short enough to sit inside ordinary words (stdio), so it counts only as a whole word;
+  // that also lets identifiers like td_progress or tdProgress through, on purpose, to avoid false hits
+  const id = new RegExp(`\\b${escape(game.id)}\\b`, "i");
+  // the name in any case and any spacing: words joined by spaces, line breaks, hyphens or underscores
+  const name = new RegExp(game.name.trim().split(/\s+/).map(escape).join("[\\s_-]*"), "i");
+  const spells = (text) => id.test(text) || name.test(text);
   const said = tracked.filter((f) => !mirrors.has(f) && !/\.png$/.test(f) && spells(readFileSync(f, "utf8")));
   assert.deepEqual(said, [], "no other file spells the name out");
 });
