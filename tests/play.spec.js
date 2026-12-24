@@ -176,6 +176,11 @@ test("starting over asks first, then puts the map back as it was", async ({ page
   await page.locator("#pause").click();
   await page.locator("#restart").click();
   await expect(page.getByRole("heading", { name: "start over?" })).toBeVisible();
+  // the bright button a young player taps first is the safe one
+  await expect(page.locator("#close")).toHaveText("keep playing");
+  await expect(page.locator("#close")).toHaveClass(/\bprimary\b/);
+  await expect(page.locator("#confirm-restart")).toHaveClass(/\bsecondary\b/);
+  await expect(page.locator("#confirm-restart")).not.toHaveClass(/\bprimary\b/);
   await page.locator("#close").click();
   await expect(page.getByRole("heading", { name: "paused" })).toBeVisible();
   expect((await run(page)).towers).toHaveLength(1);

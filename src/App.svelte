@@ -332,8 +332,8 @@
   <Sheet label="start over" onClose={closeSheet}>
     <h2 class="sheet-title">start over?</h2>
     <p class="end-text">your towers and coins go back to how they were at the start.</p>
-    <button id="confirm-restart" class="primary" onclick={() => begin(i)}>start over</button>
-    <button id="close" class="secondary" onclick={() => (sheet = "pause")}>keep playing</button>
+    <button id="close" class="primary" onclick={() => (sheet = "pause")}>keep playing</button>
+    <button id="confirm-restart" class="secondary" onclick={() => begin(i)}>start over</button>
   </Sheet>
 {:else if sheet === "switch" && run && pendingMap >= 0}
   <Sheet label="play another map" onClose={closeSheet}>
