@@ -104,6 +104,23 @@ test("between waves the label points to the wave coming next, not the one just d
   await expect(page.locator("#wave")).toHaveText("wave 2 of 5");
 });
 
+test("the menu's keep playing note follows the game: after a wave, and during the next", async ({ page }) => {
+  await seed(page, { [KEY.run]: almostWon(0, 1) });
+  await page.goto("/");
+  await expect(page.locator("#play")).toContainText("first steps, wave 1 of 5");
+  await page.locator("#play").click();
+  await expect(page.locator("#wave")).toHaveText("next: wave 2 of 5");
+  await page.locator("#pause").click();
+  await page.locator("#maps").click();
+  await expect(page.locator("#play")).toContainText("first steps, next: wave 2 of 5");
+  await page.locator("#play").click();
+  await page.locator("#go").click();
+  await expect(page.locator("#wave")).toHaveText("wave 2 of 5");
+  await page.locator("#pause").click();
+  await page.locator("#maps").click();
+  await expect(page.locator("#play")).toContainText("first steps, wave 2 of 5");
+});
+
 test("pause holds the game still, and it carries on after", async ({ page }) => {
   await seed(page);
   await page.goto("/");

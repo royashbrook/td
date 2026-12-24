@@ -212,8 +212,9 @@
     !saving ? "progress is not being saved on this device right now" : changedMap ? "a map changed in an update, so the game you were playing starts fresh. your stars are safe." : keptOld ? "an old save could not be read, so it is kept safe and a fresh one was started" : "",
   );
   const playLabel = $derived(run && !ended(run.world) ? "keep playing" : "play");
+  // the world changes in place, so the note is read afresh each time the menu opens, never kept from before
   const playNote = $derived(
-    run && !ended(run.world)
+    screen !== "menu" ? "" : run && !ended(run.world)
       ? `${run.map.name}${run.world.wave ? `, ${waveLabel(run.world.wave, run.map.waves.length, run.world.phase)}` : ""}`
       : MAPS[nextUp()].name,
   );
