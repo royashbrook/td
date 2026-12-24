@@ -22,7 +22,7 @@ test("a short call stays up as long as ever, and a longer one long enough to rea
   const phew = toastTime(waveDone(17, 1, space));
   assert.ok(phew >= 3500, `a two line call is up ${phew}ms`);
   assert.ok(phew <= 6000, "and never hangs about for ages");
-  assert.ok(toastTime(waveDone(17, 3, garden)) <= phew, "more words, never less time");
+  assert.ok(toastTime(waveDone(17, 3, garden)) <= phew, "a shorter call is never up longer than a longer one");
 });
 
 test("the wave label names the wave under way, and between waves the one coming next", () => {
