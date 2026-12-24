@@ -241,6 +241,9 @@ test("starting over asks first, then puts the map back as it was", async ({ page
   await expect(page.locator("#close")).toHaveClass(/\bprimary\b/);
   await expect(page.locator("#confirm-restart")).toHaveClass(/\bsecondary\b/);
   await expect(page.locator("#confirm-restart")).not.toHaveClass(/\bprimary\b/);
+  // it comes first and holds the focus, so a press of enter keeps playing too
+  await expect(page.locator("dialog[open] button").first()).toHaveId("close");
+  await expect(page.locator("#close")).toBeFocused();
   await page.locator("#close").click();
   await expect(page.getByRole("heading", { name: "paused" })).toBeVisible();
   expect((await run(page)).towers).toHaveLength(1);
