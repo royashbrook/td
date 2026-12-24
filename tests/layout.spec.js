@@ -9,18 +9,28 @@ const saved = (map, over) => saveWorld(Object.assign(createWorld(map, 9), over))
 /** a wave under way whose critters are a long way off, so nothing changes while it is measured */
 const underWay = { phase: "wave", pending: [{ at: 1e9, kind: "normal", path: 0, hp: 12 }] };
 
-/** every price on the open ring, checked for being covered by its own tower picture or anything else */
-const coveredPrices = (page) =>
+/**
+ * every tower picture and price on the open ring, checked for being covered: the price by its own
+ * picture or anything else, and both by the label over the ring or any other call on the board
+ */
+const coveredRing = (page) =>
   page.evaluate(() => {
     const out = [];
+    const box = (el) => el.getBoundingClientRect();
+    const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    const calls = [...document.querySelectorAll(".ring-label, .hint, .toast")].filter((el) => el.offsetParent !== null);
     for (const btn of document.querySelectorAll(".ring-btn")) {
-      const price = btn.querySelector(".price");
-      const p = price.getBoundingClientRect(), b = btn.getBoundingClientRect();
       const name = btn.id || btn.dataset.kind;
+      // the label is not hit by a tap (it lets taps through), so it is measured by its box, as the picture is
+      for (const part of btn.querySelectorAll("canvas, .price"))
+        for (const call of calls)
+          if (overlap(box(part), box(call))) out.push(`${name}: "${call.textContent}" covers the ${part.matches("canvas") ? "picture" : "price"}`);
+      const price = btn.querySelector(".price");
+      const p = box(price), b = box(btn);
       // the picture as drawn: the canvas itself, which is what covered the price
-      const icon = btn.querySelector("canvas")?.getBoundingClientRect();
-      if (icon && icon.left < p.right && icon.right > p.left && icon.top < p.bottom && icon.bottom > p.top)
-        out.push(`${name}: the picture overlaps the price by ${Math.round(Math.min(icon.bottom, p.bottom) - Math.max(icon.top, p.top))}px`);
+      const icon = btn.querySelector("canvas");
+      if (icon && overlap(box(icon), p))
+        out.push(`${name}: the picture overlaps the price by ${Math.round(Math.min(box(icon).bottom, p.bottom) - Math.max(box(icon).top, p.top))}px`);
       // the middle and both ends of the price line are the price itself, not the picture or a neighbour
       for (const x of [p.left + 2, (p.left + p.right) / 2, p.right - 2]) {
         const hit = document.elementFromPoint(x, (p.top + p.bottom) / 2);
@@ -78,32 +88,6 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         await page.locator(`[data-spot="${spot}"]`).click();
       }
     });
-
-    test("every price on the ring is in plain sight, in every skin, on the build ring and the upgrade", async ({ page }) => {
-      const map = MAPS[0];
-      const w = createWorld(map, 9);
-      build(w, map, 0, "splash");
-      w.coins = 60;
-      await seed(page);
-      await page.goto("/");
-      const found = [];
-      for (const skin of ["garden", "space", "sweets"]) {
-        await page.evaluate(([k, v, rk, rv]) => { localStorage.setItem(k, v); localStorage.setItem(rk, rv); },
-          [KEY.settings, JSON.stringify({ v: 1, skin, sound: false, music: false }), KEY.run, saveWorld(w)]);
-        await page.reload();
-        await page.locator("#play").click();
-        await expect(page.locator(".play")).toBeVisible();
-        for (const spot of [1, 0]) {
-          await page.locator(`[data-spot="${spot}"]`).click();
-          await expect(page.locator(".ring-btn")).toHaveCount(spot === 0 ? 2 : 4);
-          await settled(page);
-          for (const c of await coveredPrices(page)) found.push(`${skin} spot ${spot}: ${c}`);
-          await page.locator(`[data-spot="${spot}"]`).click();
-          await expect(page.locator(".ring-btn")).toHaveCount(0);
-        }
-      }
-      expect(found).toEqual([]);
-    });
   });
 }
 
@@ -140,6 +124,37 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES })) {
       }
       for (const s of seen) expect(s.board, `board at ${s.name} ("${s.label}") against ${seen[0].name}`).toEqual(seen[0].board);
       for (const s of seen) expect(s.off, `the label "${s.label}" at ${s.name} is all on screen`).toEqual([]);
+    });
+
+    test("every tower picture and price on the ring is in plain sight, in every skin, round every spot", async ({ context }) => {
+      test.setTimeout(240000);
+      const map = MAPS[0];
+      // one game with every spot free, for the build ring, and one with a tower on every spot, for the upgrade
+      const empty = createWorld(map, 9);
+      empty.coins = 60;
+      const full = createWorld(map, 9);
+      full.coins = 9999;
+      map.spots.forEach((_, i) => build(full, map, i, "splash"));
+      full.coins = 60;
+      const found = [];
+      for (const skin of ["garden", "space", "sweets"])
+        for (const w of [empty, full]) {
+          for (const old of context.pages()) await old.close();
+          const page = await context.newPage();
+          await seed(page, { [KEY.run]: saveWorld(w) }, { skin });
+          await page.goto("/");
+          await page.locator("#play").click();
+          await expect(page.locator(".play")).toBeVisible();
+          for (let spot = 0; spot < map.spots.length; spot++) {
+            await page.locator(`[data-spot="${spot}"]`).click();
+            await expect(page.locator(".ring-btn")).toHaveCount(w === full ? 2 : 4);
+            await settled(page);
+            for (const c of await coveredRing(page)) found.push(`${skin} spot ${spot}: ${c}`);
+            await page.locator(`[data-spot="${spot}"]`).click();
+            await expect(page.locator(".ring-btn")).toHaveCount(0);
+          }
+        }
+      expect(found).toEqual([]);
     });
   });
 }

@@ -240,6 +240,18 @@
     const h = toastH || 36;
     return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
   });
+  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
+  /** the label's own size, once it is on screen */
+  let ringLabel = $state({ w: 0, h: 0 });
+  // the label over the ring never hides a tower or its price: above the board, else under it, else on
+  // the board's top or bottom edge, whichever no ring button is under
+  const ringLabelTop = $derived.by(() => {
+    const w = ringLabel.w || 200, h = ringLabel.h || 26;
+    const clear = (top: number) =>
+      !ring.some((p) => Math.abs(p.x - size.w / 2) < w / 2 + BTN / 2 && Math.abs(p.y - (top + h / 2)) < h / 2 + BTN / 2);
+    const under = size.h - size.bottom >= h + 20 ? size.bottom + 10 : size.bottom - h - 10;
+    return [labelTop, under, size.top + 10, size.bottom - h - 10].find(clear) ?? labelTop;
+  });
   const hint = $derived(
     hud.wave === 0 && selected === null
       ? hud.towers === 0 ? "tap a + to build a tower" : "tap start when you are ready"
@@ -284,8 +296,8 @@
       {#if chosenTower}
         {@const t = chosenTower}
         {@const cost = upgradeCost(t)}
-        {@const [upAt, sellAt] = ringAt(selected, 2)}
-        <span class="ring-label" style:top={`${labelTop}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
+        {@const [upAt, sellAt] = ring}
+        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:top={`${ringLabelTop}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
         <button id="upgrade" class="ring-btn" style:left={`${upAt.x}px`} style:top={`${upAt.y}px`} disabled={cost === null || hud.coins < cost}
           aria-label={cost === null ? "top level" : `make it better, ${cost} coins`} onclick={better}>
           <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[t.kind], Math.min(MAX_LEVEL, t.level + 1))} /></span>
@@ -297,8 +309,8 @@
           <span class="price">{@html coin}{refundOf(t)}</span>
         </button>
       {:else}
-        {@const at = ringAt(selected, TOWER_KINDS.length)}
-        <span class="ring-label" style:top={`${labelTop}px`}>pick a tower</span>
+        {@const at = ring}
+        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:top={`${ringLabelTop}px`}>pick a tower</span>
         {#each TOWER_KINDS as kind, k (kind)}
           <button class="ring-btn" id={`build-${kind}`} data-kind={kind} style:left={`${at[k].x}px`} style:top={`${at[k].y}px`}
             disabled={hud.coins < TOWERS[kind].cost} aria-label={`${skin.names.towers[kind]}, ${TOWERS[kind].cost} coins`} onclick={() => place(kind)}>
