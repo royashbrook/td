@@ -36,6 +36,7 @@ export function createWorld(map: MapDef, seed: number): World {
     coins: map.coins,
     snacks: map.snacks,
     wave: 0,
+    waveSnacks: map.snacks,
     pending: [],
     critters: [],
     towers: [],
@@ -116,6 +117,7 @@ export function startWave(w: World, map: MapDef): boolean {
     t += (g.count - 1) * g.gap + GROUP_PAUSE;
   }
   w.wave++;
+  w.waveSnacks = w.snacks;
   w.phase = "wave";
   return true;
 }
@@ -261,7 +263,7 @@ export function step(w: World, map: MapDef): Ev[] {
       const bonus = waveBonus(w.wave);
       w.coins += bonus;
       w.phase = "ready";
-      ev.push({ t: "cleared", n: w.wave, bonus });
+      ev.push({ t: "cleared", n: w.wave, bonus, lost: w.waveSnacks - w.snacks });
     }
   }
   return ev;

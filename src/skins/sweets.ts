@@ -42,6 +42,7 @@ export const sweets: Skin = {
     critters: { normal: "ant", quick: "jelly bean", tough: "big jelly bean", flyer: "flying ant", boss: "queen ant" },
     home: "picnic",
     snacks: "treats",
+    snack: "treat",
   },
   ground: {
     base: "#ffe3ee",

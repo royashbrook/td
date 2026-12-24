@@ -10,6 +10,7 @@
   import { createScene, type Pos, type Scene } from "../view/scene.ts";
   import Art from "./Art.svelte";
   import { ICONS } from "./icons.ts";
+  import { toastTime, waveDone, waveLabel } from "./words.ts";
 
   let {
     world, map, skin, sound, paused, calm, fast = $bindable(false), onSave, onEnd, onPause,
@@ -45,7 +46,7 @@
   function say(text: string) {
     toast = text;
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = ""), 1800);
+    toastTimer = setTimeout(() => (toast = ""), toastTime(text));
   }
 
   // ------------------------------------------------------------------ what the player does
@@ -107,7 +108,7 @@
       else if (e.t === "snack") sound.play("snack");
       else if (e.t === "cleared") {
         sound.play("cleared");
-        say(`hooray! +${e.bonus} coins`);
+        say(waveDone(e.bonus, e.lost, skin.names));
         onSave();
       }
     }
@@ -231,6 +232,29 @@
   // never bigger than the gap between two spots, so on a phone each spot still owns its own 44px
   const spotSize = $derived(Math.max(44, Math.min(size.tile * 0.95, size.tile * SPOT_SPACING - 1)));
   const labelTop = $derived(size.top >= 52 ? size.top - 46 : size.top + 10);
+  /** the call's own height, once it is on screen: a long one is two lines on a phone */
+  let toastH = $state(0);
+  // under the board when there is room, lifted to stay whole inside the stage when it is tall; with no
+  // room under the board, over its bottom edge
+  const toastTop = $derived.by(() => {
+    const h = toastH || 36;
+    return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
+  });
+  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
+  /** the label's own size, once it is on screen */
+  let ringLabel = $state({ w: 0, h: 0 });
+  // the label over the ring never hides a tower or its price: above the board, else under it, else on
+  // the board's top or bottom edge, whichever no ring button is under. a call that is up (both sit in the
+  // middle) takes its own rows, so the label never lands on it either
+  const ringLabelTop = $derived.by(() => {
+    const w = ringLabel.w || 200, h = ringLabel.h || 26;
+    const callTop = toast ? toastTop - 4 : Infinity, callBottom = toast ? toastTop + (toastH || 36) + 4 : -Infinity;
+    const clear = (top: number) =>
+      !ring.some((p) => Math.abs(p.x - size.w / 2) < w / 2 + BTN / 2 && Math.abs(p.y - (top + h / 2)) < h / 2 + BTN / 2) &&
+      (top + h <= callTop || top >= callBottom);
+    const under = size.h - size.bottom >= h + 20 ? size.bottom + 10 : size.bottom - h - 10;
+    return [labelTop, under, size.top + 10, size.bottom - h - 10].find(clear) ?? labelTop;
+  });
   const hint = $derived(
     hud.wave === 0 && selected === null
       ? hud.towers === 0 ? "tap a + to build a tower" : "tap start when you are ready"
@@ -249,7 +273,7 @@
     </span>
     <span class="count" id="coins" role="img" aria-label={`${hud.coins} coins`}>{@html coin}{hud.coins}</span>
     <span class="grow"></span>
-    <span class="wave-count" id="wave">{hud.wave ? `wave ${hud.wave} of ${map.waves.length}` : `${map.waves.length} waves`}</span>
+    <span class="wave-count" id="wave">{waveLabel(hud.wave, map.waves.length, hud.phase)}</span>
   </div>
 
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -275,8 +299,8 @@
       {#if chosenTower}
         {@const t = chosenTower}
         {@const cost = upgradeCost(t)}
-        {@const [upAt, sellAt] = ringAt(selected, 2)}
-        <span class="ring-label" style:top={`${labelTop}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
+        {@const [upAt, sellAt] = ring}
+        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:top={`${ringLabelTop}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
         <button id="upgrade" class="ring-btn" style:left={`${upAt.x}px`} style:top={`${upAt.y}px`} disabled={cost === null || hud.coins < cost}
           aria-label={cost === null ? "top level" : `make it better, ${cost} coins`} onclick={better}>
           <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[t.kind], Math.min(MAX_LEVEL, t.level + 1))} /></span>
@@ -288,8 +312,8 @@
           <span class="price">{@html coin}{refundOf(t)}</span>
         </button>
       {:else}
-        {@const at = ringAt(selected, TOWER_KINDS.length)}
-        <span class="ring-label" style:top={`${labelTop}px`}>pick a tower</span>
+        {@const at = ring}
+        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:top={`${ringLabelTop}px`}>pick a tower</span>
         {#each TOWER_KINDS as kind, k (kind)}
           <button class="ring-btn" id={`build-${kind}`} data-kind={kind} style:left={`${at[k].x}px`} style:top={`${at[k].y}px`}
             disabled={hud.coins < TOWERS[kind].cost} aria-label={`${skin.names.towers[kind]}, ${TOWERS[kind].cost} coins`} onclick={() => place(kind)}>
@@ -300,7 +324,7 @@
       {/if}
     {/if}
     {#if hint}<span class="hint" style:top={`${labelTop}px`}>{hint}</span>{/if}
-    {#if toast}<span class="toast" role="status" style:top={`${size.h - size.bottom >= 52 ? size.bottom + 10 : size.bottom - 46}px`}>{toast}</span>{/if}
+    {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} style:top={`${toastTop}px`}>{toast}</span>{/if}
   </div>
 
   <div class="controls">

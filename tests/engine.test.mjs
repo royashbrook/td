@@ -4,7 +4,7 @@ import { MAPS } from "../src/content/maps.ts";
 import { CRITTERS, HZ, TOWERS, starsFor } from "../src/engine/rules.ts";
 import { loadWorld, saveWorld, staleLayout } from "../src/engine/save.ts";
 import {
-  build, canBuild, canStartWave, createWorld, critterAt, fingerprint, refundOf, sell, startWave, stars, step, targetOf, towerAt, upgrade,
+  build, canBuild, canStartWave, createWorld, critterAt, fingerprint, layoutOf, refundOf, sell, startWave, stars, step, targetOf, towerAt, upgrade,
 } from "../src/engine/sim.ts";
 import { wave } from "../src/content/maps.ts";
 
@@ -210,6 +210,59 @@ test("a wave brings out its critters on time, one wave at a time, and the last o
   assert.equal(stars(w, map), 3);
 });
 
+test("the end of a wave says how many snacks that wave took, counted from where the wave began", () => {
+  const map = line({ waves: [wave("1n"), wave("1n"), wave("1n"), wave("1n")] });
+  const w = createWorld(map, 1);
+  const lost = [];
+  // each wave by hand: its own critters at the door, or already shooed
+  const wave_ = (kind, d, hp) => {
+    startWave(w, map);
+    w.pending = [];
+    place(w, kind, d, hp);
+    for (const e of run(w, map, 5)) if (e.t === "cleared") lost.push(e.lost);
+  };
+  wave_("normal", 13.95);
+  assert.equal(w.snacks, 9);
+  wave_("normal", 2, 0);
+  wave_("boss", 13.95);
+  assert.equal(w.snacks, 9 - CRITTERS.boss.takes);
+  assert.deepEqual(lost, [1, 0, CRITTERS.boss.takes], "a clean wave after a leaky one takes none, and a later wave counts only its own");
+});
+
+test("the snacks a wave began with are saved with the game, so a reload mid-wave still counts that wave", () => {
+  const map = line({ waves: [wave("1n"), wave("1n")] });
+  const w = createWorld(map, 1);
+  startWave(w, map);
+  w.pending = [];
+  place(w, "normal", 13.95);
+  place(w, "normal", 2);
+  run(w, map, 5);
+  assert.equal(w.snacks, 9);
+  const back = loadWorld(saveWorld(w), [map]);
+  assert.equal(back.world.waveSnacks, 10);
+  back.world.critters[0].hp = 0;
+  const ev = run(back.world, map, 5);
+  assert.equal(ev.find((e) => e.t === "cleared")?.lost, 1);
+});
+
+test("a game saved before waves remembered their snacks still loads, and counts from where it picked up", () => {
+  const map = MAPS[0];
+  // exactly what the first release wrote: no record of the snacks the wave began with
+  const old = `{"v":1,"map":"first-steps","layout":"${layoutOf(map)}","seed":9,"rng":9,"step":120,"phase":"wave","coins":100,"snacks":9,"wave":1,"pending":[],"critters":[{"id":1,"kind":"normal","path":0,"d":2,"off":0,"hp":0.001,"max":12,"slowUntil":0,"slowBy":1}],"towers":[],"shots":[],"nextId":2}`;
+  const back = loadWorld(old, MAPS);
+  assert.ok(back, "an old save is read, not put aside");
+  assert.equal(back.world.waveSnacks, 9);
+  back.world.critters[0].hp = 0;
+  const ev = run(back.world, map, 2);
+  assert.equal(ev.find((e) => e.t === "cleared")?.lost, 0);
+  assert.equal(back.world.phase, "ready");
+  // and one saved between waves plays its next wave as any other
+  const between = loadWorld(old.replace('"phase":"wave"', '"phase":"ready"').replace(/"critters":\[.*?\]/, '"critters":[]'), MAPS);
+  assert.ok(between);
+  startWave(between.world, map);
+  assert.equal(between.world.waveSnacks, 9);
+});
+
 test("later waves take more shooing, by the map's ramp", () => {
   const map = line({ ramp: 0.5, waves: [wave("1n"), wave("1n")] });
   const w = createWorld(map, 1);
@@ -357,6 +410,9 @@ test("a save that is not exactly right is refused whole", () => {
     JSON.stringify({ ...good, critters: [{ ...good.critters[0], hp: 0 }] }),
     JSON.stringify({ ...good, critters: [{ ...good.critters[0], path: 3 }] }),
     JSON.stringify({ ...good, pending: "soon" }),
+    JSON.stringify({ ...good, waveSnacks: 99 }),
+    JSON.stringify({ ...good, waveSnacks: good.snacks - 1 }),
+    JSON.stringify({ ...good, waveSnacks: "ten" }),
   ];
   for (const raw of bad) assert.equal(loadWorld(raw, MAPS), null, raw.slice(0, 60));
   assert.ok(loadWorld(JSON.stringify(good), MAPS));

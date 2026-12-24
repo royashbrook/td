@@ -17,6 +17,7 @@
   import Menu from "./ui/Menu.svelte";
   import Play from "./ui/Play.svelte";
   import Sheet from "./ui/Sheet.svelte";
+  import { waveLabel } from "./ui/words.ts";
 
   const ETHOS = "no ads, no lives, no timers, nothing to buy, no accounts, no cookies, nothing sold or shared.";
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -211,9 +212,10 @@
     !saving ? "progress is not being saved on this device right now" : changedMap ? "a map changed in an update, so the game you were playing starts fresh. your stars are safe." : keptOld ? "an old save could not be read, so it is kept safe and a fresh one was started" : "",
   );
   const playLabel = $derived(run && !ended(run.world) ? "keep playing" : "play");
+  // the world changes in place, so the note is read afresh each time the menu opens, never kept from before
   const playNote = $derived(
-    run && !ended(run.world)
-      ? `${run.map.name}${run.world.wave ? `, wave ${run.world.wave} of ${run.map.waves.length}` : ""}`
+    screen !== "menu" ? "" : run && !ended(run.world)
+      ? `${run.map.name}${run.world.wave ? `, ${waveLabel(run.world.wave, run.map.waves.length, run.world.phase)}` : ""}`
       : MAPS[nextUp()].name,
   );
   const nextMap = $derived(run ? MAPS.indexOf(run.map) + 1 : -1);
@@ -317,7 +319,7 @@
 {:else if sheet === "pause" && run}
   <Sheet label="paused" onClose={closeSheet}>
     <h2 class="sheet-title">paused</h2>
-    <p class="end-text">{run.map.name}{run.world.wave ? `, wave ${run.world.wave} of ${run.map.waves.length}` : ""}</p>
+    <p class="end-text">{run.map.name}{run.world.wave ? `, ${waveLabel(run.world.wave, run.map.waves.length, run.world.phase)}` : ""}</p>
     {#if notice}<p class="note">{notice}</p>{/if}
     <button id="resume" class="primary" onclick={closeSheet}>keep playing</button>
     {@render switches()}
@@ -331,8 +333,8 @@
   <Sheet label="start over" onClose={closeSheet}>
     <h2 class="sheet-title">start over?</h2>
     <p class="end-text">your towers and coins go back to how they were at the start.</p>
-    <button id="confirm-restart" class="primary" onclick={() => begin(i)}>start over</button>
-    <button id="close" class="secondary" onclick={() => (sheet = "pause")}>keep playing</button>
+    <button id="close" class="primary" onclick={() => (sheet = "pause")}>keep playing</button>
+    <button id="confirm-restart" class="secondary" onclick={() => begin(i)}>start over</button>
   </Sheet>
 {:else if sheet === "switch" && run && pendingMap >= 0}
   <Sheet label="play another map" onClose={closeSheet}>

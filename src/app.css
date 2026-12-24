@@ -222,11 +222,15 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 .count svg { width: 28px; height: 28px; }
 .coin-icon circle { fill: var(--coin); stroke: var(--coin-edge); stroke-width: 2; }
 .coin-icon path { fill: none; stroke: var(--coin-edge); stroke-width: 2; }
-.wave-count { font-weight: 800; color: var(--ink-dim); padding: 0 6px; white-space: nowrap; }
+/* the wave label always has a row of its own under the counters, so more coins or a longer label can
+   never wrap it down and push the board under a finger */
+.wave-count { font-weight: 800; color: var(--ink-dim); padding: 0 6px; white-space: nowrap; flex-basis: 100%; }
 .hud .grow { flex: 1 1 auto; }
 .wide-only { display: none; }
 .stage { grid-area: stage; position: relative; min-height: 0; min-width: 0; margin: 0 6px; overflow: hidden; touch-action: manipulation; }
-.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the board only: the tower pictures in the ring buttons are canvases in the stage too, and stretched
+   to fill their button they covered the price */
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .controls { grid-area: controls; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 10px 12px; }
 .go { min-height: 64px; min-width: 200px; font: 700 1.35rem var(--font-display); display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .go svg { width: 28px; height: 28px; fill: currentColor; stroke: none; }
@@ -295,12 +299,14 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
   box-shadow: var(--shadow-pressed);
 }
 .hint { animation: breathe 1.6s ease-in-out infinite; }
-.toast { background: var(--accent); color: var(--ink-on-accent); }
+/* a longer call (a wave that cost snacks, in a skin with long words) wraps inside the board on a phone */
+.toast { background: var(--accent); color: var(--ink-on-accent); width: max-content; max-width: calc(100% - 16px); white-space: normal; text-wrap: balance; text-align: center; }
 @media (orientation: landscape) {
   .play { grid-template-columns: minmax(0, 1fr) minmax(170px, auto); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "stage hud" "stage ." "stage controls"; }
   .stage { margin: 8px 0 8px 8px; }
   .hud { flex-direction: column; align-items: stretch; padding: 18px 10px 0; }
   .hud .grow { display: none; }
+  .wave-count { flex-basis: auto; }
   .wide-only { display: inline; }
   .controls { flex-direction: column; align-items: stretch; padding: 0 10px 12px; }
   .go { min-width: 0; }

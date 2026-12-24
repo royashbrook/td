@@ -66,6 +66,7 @@ test("every skin draws everything, names everything, and is only data", () => {
       assert.ok(s.critters[k].layers.length > 2, `${s.id} ${k} critter`);
       assert.ok(s.names.critters[k]);
     }
+    assert.ok(s.names.snack && s.names.snacks.startsWith(s.names.snack), `${s.id} says one snack and many`);
     assert.ok(s.home.layers.length && s.shots.splash.layers.length && s.shots.pop.layers.length && s.ground.decor.length);
     // plain data all the way down: it survives being written out and read back
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s, `${s.id} is plain data`);

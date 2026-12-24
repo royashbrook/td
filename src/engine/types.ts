@@ -84,6 +84,8 @@ export interface World {
   snacks: number;
   /** waves started so far */
   wave: number;
+  /** the snacks there were when this wave began, so its end can say what the wave took */
+  waveSnacks: number;
   pending: Spawn[];
   critters: Critter[];
   towers: Tower[];
@@ -101,6 +103,6 @@ export type Ev =
   | { t: "poof"; kind: CritterKind; x: number; y: number; coins: number }
   | { t: "snack"; x: number; y: number; left: number }
   | { t: "wave"; n: number }
-  | { t: "cleared"; n: number; bonus: number }
+  | { t: "cleared"; n: number; bonus: number; lost: number }
   | { t: "won"; stars: number }
   | { t: "lost" };

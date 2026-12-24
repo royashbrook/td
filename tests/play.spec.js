@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { KEY, allOpen, almostLost, almostWon, buildAt, openMap, run, seed, state, stars, stepsIn } from "./helpers.js";
+import { KEY, PHONES, SIZES, allOpen, almostLost, almostWon, buildAt, openMap, run, seed, state, stars, stepsIn } from "./helpers.js";
 import { TOWERS } from "../src/engine/rules.ts";
 
 test("play starts the first map at once, with a hint to build", async ({ page }) => {
@@ -92,6 +92,35 @@ test("start wave brings the critters, one wave at a time, and 2x runs the game t
   expect(quick / slow).toBeGreaterThan(1.5);
 });
 
+test("between waves the label points to the wave coming next, not the one just done", async ({ page }) => {
+  await seed(page, { [KEY.run]: almostWon(0, 1) });
+  await page.goto("/");
+  await page.locator("#play").click();
+  await expect(page.locator("#wave")).toHaveText("next: wave 2 of 5");
+  await page.locator("#pause").click();
+  await expect(page.locator(".card .end-text")).toHaveText("first steps, next: wave 2 of 5");
+  await page.locator("#resume").click();
+  await page.locator("#go").click();
+  await expect(page.locator("#wave")).toHaveText("wave 2 of 5");
+});
+
+test("the menu's keep playing note follows the game: after a wave, and during the next", async ({ page }) => {
+  await seed(page, { [KEY.run]: almostWon(0, 1) });
+  await page.goto("/");
+  await expect(page.locator("#play")).toContainText("first steps, wave 1 of 5");
+  await page.locator("#play").click();
+  await expect(page.locator("#wave")).toHaveText("next: wave 2 of 5");
+  await page.locator("#pause").click();
+  await page.locator("#maps").click();
+  await expect(page.locator("#play")).toContainText("first steps, next: wave 2 of 5");
+  await page.locator("#play").click();
+  await page.locator("#go").click();
+  await expect(page.locator("#wave")).toHaveText("wave 2 of 5");
+  await page.locator("#pause").click();
+  await page.locator("#maps").click();
+  await expect(page.locator("#play")).toContainText("first steps, wave 2 of 5");
+});
+
 test("pause holds the game still, and it carries on after", async ({ page }) => {
   await seed(page);
   await page.goto("/");
@@ -121,6 +150,83 @@ test("the last critter shooed wins the map: stars, a saved best, and the next ma
   await expect(page.locator("#play")).toContainText("the long bend");
 });
 
+for (const [name, viewport] of Object.entries(PHONES))
+  test.describe(name, () => {
+    test.use({ viewport });
+    test("a wave that cost snacks ends with a kind word and the count, all of it on screen", async ({ page }) => {
+      await seed(page, { [KEY.run]: almostLost(0, 10) }, { skin: "space" });
+      await page.goto("/");
+      await page.locator("#play").click();
+      const toast = page.locator(".toast");
+      await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins");
+      expect((await run(page)).snacks).toBe(9);
+      // the whole call, both lines of it, inside the stage that clips it
+      const inside = async () => {
+        const t = await toast.boundingBox(), s = await page.locator(".stage").boundingBox();
+        return { left: Math.round(t.x - s.x), right: Math.round(s.x + s.width - t.x - t.width), top: Math.round(t.y - s.y), bottom: Math.round(s.y + s.height - t.y - t.height) };
+      };
+      await expect.poll(async () => Object.entries(await inside()).filter(([, gap]) => gap < 0)).toEqual([]);
+    });
+  });
+
+test.describe("phone portrait", () => {
+  test.use({ viewport: SIZES["phone portrait"] });
+  test("a two line call stays up longer than a short one, long enough to read, then goes", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostLost(0, 10) }, { skin: "space" });
+    await page.goto("/");
+    await page.locator("#play").click();
+    const toast = page.locator(".toast");
+    await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins");
+    // a short call is gone after 1.8s; this one is still there well after that
+    await page.waitForTimeout(2400);
+    await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins", { timeout: 100 });
+    await expect(toast).toBeHidden({ timeout: 5000 });
+  });
+  test("a wave with no snack lost is still a hooray", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostWon(0, 1) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("hooray! +17 coins");
+    expect((await run(page)).snacks).toBe(10);
+  });
+});
+
+test.describe("the end of a wave counts only what that wave took", () => {
+  test("a wave that began with 8 of 10 snacks and lost one says one", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostLost(0, 8, { wave: 2, waveSnacks: 8 }) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("phew! 1 veggie got nibbled. +19 coins");
+  });
+  test("a clean wave after earlier losses is a hooray", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostWon(0, 2, { snacks: 8, waveSnacks: 8 }) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("hooray! +19 coins");
+  });
+  test("a snack lost before a reload still counts when the wave ends", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostWon(0, 1, { snacks: 9, waveSnacks: 10 }) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("phew! 1 veggie got nibbled. +17 coins");
+  });
+  test("a snack lost before a trip to the maps still counts when the wave ends", async ({ page }) => {
+    // one critter at the door now, and one more in a few seconds that the tower shoos to end the wave
+    const w = JSON.parse(almostWon(0, 1));
+    const door = JSON.parse(almostLost(0, 10)).critters[0];
+    w.critters = [door];
+    w.pending = [{ at: 150, kind: "normal", path: 0, hp: 0.5 }];
+    await seed(page, { [KEY.run]: JSON.stringify(w) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect.poll(async () => (await run(page)).snacks).toBe(9);
+    await page.locator("#pause").click();
+    await page.locator("#maps").click();
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("phew! 1 veggie got nibbled. +17 coins", { timeout: 30000 });
+  });
+});
+
 test("running out of snacks ends it kindly, with a try again that starts fresh", async ({ page }) => {
   await seed(page, { [KEY.run]: almostLost(0) });
   await page.goto("/");
@@ -141,6 +247,14 @@ test("starting over asks first, then puts the map back as it was", async ({ page
   await page.locator("#pause").click();
   await page.locator("#restart").click();
   await expect(page.getByRole("heading", { name: "start over?" })).toBeVisible();
+  // the bright button a young player taps first is the safe one
+  await expect(page.locator("#close")).toHaveText("keep playing");
+  await expect(page.locator("#close")).toHaveClass(/\bprimary\b/);
+  await expect(page.locator("#confirm-restart")).toHaveClass(/\bsecondary\b/);
+  await expect(page.locator("#confirm-restart")).not.toHaveClass(/\bprimary\b/);
+  // it comes first and holds the focus, so a press of enter keeps playing too
+  await expect(page.locator("dialog[open] button").first()).toHaveId("close");
+  await expect(page.locator("#close")).toBeFocused();
   await page.locator("#close").click();
   await expect(page.getByRole("heading", { name: "paused" })).toBeVisible();
   expect((await run(page)).towers).toHaveLength(1);

@@ -18,6 +18,12 @@ export const SIZES = {
   "ipad landscape": { width: 1180, height: 820 },
   "phone portrait": { width: 390, height: 844 },
 };
+/** the phone the game is laid out for, and two shorter, narrower ones that are common too */
+export const PHONES = {
+  "phone portrait": SIZES["phone portrait"],
+  "small phone": { width: 375, height: 667 },
+  "smallest phone": { width: 360, height: 640 },
+};
 
 /** what the page is really holding */
 export const state = (page) => page.evaluate(() => window.__game.state());
@@ -64,29 +70,35 @@ function reachable(map, kind) {
   throw Error("no spot reaches the path");
 }
 
-/** a game on its last wave with one critter, nearly shooed, in front of a tower: it is won in a moment */
-export function almostWon(mapIndex = 0) {
+/**
+ * a game on its last wave with one critter, nearly shooed, in front of a tower: it is won in a moment.
+ * on an earlier wave, that wave is cleared in a moment with no snack lost. `over` sets any more of the world
+ */
+export function almostWon(mapIndex = 0, wave = MAPS[mapIndex].waves.length, over = {}) {
   const map = MAPS[mapIndex];
   const w = createWorld(map, 9);
   const { spot, d } = reachable(map, "zap");
   build(w, map, spot, "zap");
-  w.wave = map.waves.length;
+  w.wave = wave;
   w.phase = "wave";
   w.critters = [{ id: 1, kind: "normal", path: 0, d, off: 0, hp: 0.5, max: 12, slowUntil: 0, slowBy: 1 }];
   w.nextId = 2;
-  return saveWorld(w);
+  return saveWorld(Object.assign(w, over));
 }
 
-/** a game with one snack left and a critter at the door: it is lost in a moment */
-export function almostLost(mapIndex = 0) {
+/**
+ * a game on wave 1 with one snack left and a critter at the door: it is lost in a moment. with more
+ * snacks, one goes and the wave is over. `over` sets any more of the world
+ */
+export function almostLost(mapIndex = 0, snacks = 1, over = {}) {
   const map = MAPS[mapIndex];
   const w = createWorld(map, 9);
   w.wave = 1;
   w.phase = "wave";
-  w.snacks = 1;
+  w.snacks = snacks;
   w.critters = [{ id: 1, kind: "normal", path: 0, d: tracksOf(map)[0].length - 0.05, off: 0, hp: 12, max: 12, slowUntil: 0, slowBy: 1 }];
   w.nextId = 2;
-  return saveWorld(w);
+  return saveWorld(Object.assign(w, over));
 }
 
 /** waves out entrance animations, so a control is measured at its real size */
