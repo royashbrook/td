@@ -2,12 +2,38 @@ import { test, expect } from "./fixtures.js";
 import { KEY, SIZES, allOpen, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
 import { MAPS } from "../src/content/maps.ts";
 import { saveWorld } from "../src/engine/save.ts";
-import { createWorld } from "../src/engine/sim.ts";
+import { build, createWorld } from "../src/engine/sim.ts";
 
 /** the game in progress on a map, with some of the world set by hand */
 const saved = (map, over) => saveWorld(Object.assign(createWorld(map, 9), over));
 /** a wave under way whose critters are a long way off, so nothing changes while it is measured */
 const underWay = { phase: "wave", pending: [{ at: 1e9, kind: "normal", path: 0, hp: 12 }] };
+
+/** every price on the open ring, checked for being covered by its own tower picture or anything else */
+const coveredPrices = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    for (const btn of document.querySelectorAll(".ring-btn")) {
+      const price = btn.querySelector(".price");
+      const p = price.getBoundingClientRect(), b = btn.getBoundingClientRect();
+      const name = btn.id || btn.dataset.kind;
+      // the picture as drawn: the canvas itself, which is what covered the price
+      const icon = btn.querySelector("canvas")?.getBoundingClientRect();
+      if (icon && icon.left < p.right && icon.right > p.left && icon.top < p.bottom && icon.bottom > p.top)
+        out.push(`${name}: the picture overlaps the price by ${Math.round(Math.min(icon.bottom, p.bottom) - Math.max(icon.top, p.top))}px`);
+      // the middle and both ends of the price line are the price itself, not the picture or a neighbour
+      for (const x of [p.left + 2, (p.left + p.right) / 2, p.right - 2]) {
+        const hit = document.elementFromPoint(x, (p.top + p.bottom) / 2);
+        if (!price.contains(hit)) out.push(`${name}: ${hit?.tagName.toLowerCase()}.${hit?.className} sits over the price`);
+      }
+      // and it is inside the round button, not hanging out of it
+      const r = b.width / 2, cx = b.left + r, cy = b.top + r;
+      for (const [x, y] of [[p.left, p.top], [p.right, p.top], [p.left, p.bottom], [p.right, p.bottom]])
+        if (Math.hypot(x - cx, y - cy) > r) out.push(`${name}: the price spills out of the button`);
+      if (Math.min(b.width, b.height) < 72) out.push(`${name}: the button shrank to ${Math.round(b.width)}px`);
+    }
+    return out;
+  });
 
 for (const [name, viewport] of Object.entries(SIZES)) {
   test.describe(name, () => {
@@ -80,6 +106,32 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         seen.push({ name, ...now });
       }
       for (const s of seen) expect(s.board, `board at ${s.name} ("${s.label}") against ${seen[0].name}`).toEqual(seen[0].board);
+    });
+
+    test("every price on the ring is in plain sight, in every skin, on the build ring and the upgrade", async ({ page }) => {
+      const map = MAPS[0];
+      const w = createWorld(map, 9);
+      build(w, map, 0, "splash");
+      w.coins = 60;
+      await seed(page);
+      await page.goto("/");
+      const found = [];
+      for (const skin of ["garden", "space", "sweets"]) {
+        await page.evaluate(([k, v, rk, rv]) => { localStorage.setItem(k, v); localStorage.setItem(rk, rv); },
+          [KEY.settings, JSON.stringify({ v: 1, skin, sound: false, music: false }), KEY.run, saveWorld(w)]);
+        await page.reload();
+        await page.locator("#play").click();
+        await expect(page.locator(".play")).toBeVisible();
+        for (const spot of [1, 0]) {
+          await page.locator(`[data-spot="${spot}"]`).click();
+          await expect(page.locator(".ring-btn")).toHaveCount(spot === 0 ? 2 : 4);
+          await settled(page);
+          for (const c of await coveredPrices(page)) found.push(`${skin} spot ${spot}: ${c}`);
+          await page.locator(`[data-spot="${spot}"]`).click();
+          await expect(page.locator(".ring-btn")).toHaveCount(0);
+        }
+      }
+      expect(found).toEqual([]);
     });
   });
 }
