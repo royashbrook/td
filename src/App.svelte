@@ -17,6 +17,7 @@
   import Menu from "./ui/Menu.svelte";
   import Play from "./ui/Play.svelte";
   import Sheet from "./ui/Sheet.svelte";
+  import { waveLabel } from "./ui/words.ts";
 
   const ETHOS = "no ads, no lives, no timers, nothing to buy, no accounts, no cookies, nothing sold or shared.";
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -213,7 +214,7 @@
   const playLabel = $derived(run && !ended(run.world) ? "keep playing" : "play");
   const playNote = $derived(
     run && !ended(run.world)
-      ? `${run.map.name}${run.world.wave ? `, wave ${run.world.wave} of ${run.map.waves.length}` : ""}`
+      ? `${run.map.name}${run.world.wave ? `, ${waveLabel(run.world.wave, run.map.waves.length, run.world.phase)}` : ""}`
       : MAPS[nextUp()].name,
   );
   const nextMap = $derived(run ? MAPS.indexOf(run.map) + 1 : -1);
@@ -317,7 +318,7 @@
 {:else if sheet === "pause" && run}
   <Sheet label="paused" onClose={closeSheet}>
     <h2 class="sheet-title">paused</h2>
-    <p class="end-text">{run.map.name}{run.world.wave ? `, wave ${run.world.wave} of ${run.map.waves.length}` : ""}</p>
+    <p class="end-text">{run.map.name}{run.world.wave ? `, ${waveLabel(run.world.wave, run.map.waves.length, run.world.phase)}` : ""}</p>
     {#if notice}<p class="note">{notice}</p>{/if}
     <button id="resume" class="primary" onclick={closeSheet}>keep playing</button>
     {@render switches()}

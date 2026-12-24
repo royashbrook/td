@@ -92,6 +92,18 @@ test("start wave brings the critters, one wave at a time, and 2x runs the game t
   expect(quick / slow).toBeGreaterThan(1.5);
 });
 
+test("between waves the label points to the wave coming next, not the one just done", async ({ page }) => {
+  await seed(page, { [KEY.run]: almostWon(0, 1) });
+  await page.goto("/");
+  await page.locator("#play").click();
+  await expect(page.locator("#wave")).toHaveText("next: wave 2 of 5");
+  await page.locator("#pause").click();
+  await expect(page.locator(".card .end-text")).toHaveText("first steps, next: wave 2 of 5");
+  await page.locator("#resume").click();
+  await page.locator("#go").click();
+  await expect(page.locator("#wave")).toHaveText("wave 2 of 5");
+});
+
 test("pause holds the game still, and it carries on after", async ({ page }) => {
   await seed(page);
   await page.goto("/");

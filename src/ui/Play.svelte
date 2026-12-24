@@ -10,7 +10,7 @@
   import { createScene, type Pos, type Scene } from "../view/scene.ts";
   import Art from "./Art.svelte";
   import { ICONS } from "./icons.ts";
-  import { waveDone } from "./words.ts";
+  import { waveDone, waveLabel } from "./words.ts";
 
   let {
     world, map, skin, sound, paused, calm, fast = $bindable(false), onSave, onEnd, onPause,
@@ -254,7 +254,7 @@
     </span>
     <span class="count" id="coins" role="img" aria-label={`${hud.coins} coins`}>{@html coin}{hud.coins}</span>
     <span class="grow"></span>
-    <span class="wave-count" id="wave">{hud.wave ? `wave ${hud.wave} of ${map.waves.length}` : `${map.waves.length} waves`}</span>
+    <span class="wave-count" id="wave">{waveLabel(hud.wave, map.waves.length, hud.phase)}</span>
   </div>
 
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

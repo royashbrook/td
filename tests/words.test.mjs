@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SKINS } from "../src/skins/index.ts";
-import { waveDone } from "../src/ui/words.ts";
+import { waveDone, waveLabel } from "../src/ui/words.ts";
 
 const garden = SKINS.find((s) => s.id === "garden").names;
 
@@ -13,4 +13,13 @@ test("a clean wave is a hooray, and a wave that cost snacks says so kindly, with
     assert.ok(waveDone(17, 2, s.names).includes(`2 ${s.names.snacks} got nibbled`), s.id);
     assert.ok(waveDone(17, 1, s.names).includes(`1 ${s.names.snack} got nibbled`), s.id);
   }
+});
+
+test("the wave label names the wave under way, and between waves the one coming next", () => {
+  assert.equal(waveLabel(0, 5, "ready"), "5 waves");
+  assert.equal(waveLabel(1, 5, "wave"), "wave 1 of 5");
+  assert.equal(waveLabel(3, 5, "ready"), "next: wave 4 of 5");
+  assert.equal(waveLabel(5, 5, "wave"), "wave 5 of 5");
+  assert.equal(waveLabel(5, 5, "won"), "wave 5 of 5");
+  assert.equal(waveLabel(2, 5, "lost"), "wave 2 of 5");
 });
