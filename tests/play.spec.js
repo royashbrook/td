@@ -171,6 +171,17 @@ for (const [name, viewport] of Object.entries(PHONES))
 
 test.describe("phone portrait", () => {
   test.use({ viewport: SIZES["phone portrait"] });
+  test("a two line call stays up longer than a short one, long enough to read, then goes", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostLost(0, 10) }, { skin: "space" });
+    await page.goto("/");
+    await page.locator("#play").click();
+    const toast = page.locator(".toast");
+    await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins");
+    // a short call is gone after 1.8s; this one is still there well after that
+    await page.waitForTimeout(2400);
+    await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins", { timeout: 100 });
+    await expect(toast).toBeHidden({ timeout: 5000 });
+  });
   test("a wave with no snack lost is still a hooray", async ({ page }) => {
     await seed(page, { [KEY.run]: almostWon(0, 1) });
     await page.goto("/");
