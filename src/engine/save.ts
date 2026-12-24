@@ -41,6 +41,9 @@ export function loadWorld<M extends MapDef>(raw: string, maps: readonly M[]): { 
   if (typeof v.phase !== "string" || !PHASES.includes(v.phase as Phase)) return null;
   if (!int(v.coins) || !int(v.snacks, 0, map.snacks) || !int(v.wave, 0, map.waves.length) || !int(v.nextId, 1)) return null;
   if (!Array.isArray(v.pending) || !Array.isArray(v.critters) || !Array.isArray(v.towers) || !Array.isArray(v.shots)) return null;
+  // a game saved before waves remembered their snacks counts from where it picks up
+  const waveSnacks = v.waveSnacks === undefined ? v.snacks : v.waveSnacks;
+  if (!int(waveSnacks, v.snacks, map.snacks)) return null;
 
   const pending: Spawn[] = [];
   for (const s of v.pending) {
@@ -70,7 +73,7 @@ export function loadWorld<M extends MapDef>(raw: string, maps: readonly M[]): { 
   }
   const world: World = {
     v: RUN_VERSION, map: map.id, layout: v.layout as string, seed: v.seed, rng: v.rng, step: v.step, phase: v.phase as Phase,
-    coins: v.coins, snacks: v.snacks, wave: v.wave, pending, critters, towers, shots, nextId: v.nextId,
+    coins: v.coins, snacks: v.snacks, wave: v.wave, waveSnacks, pending, critters, towers, shots, nextId: v.nextId,
   };
   return { world, map };
 }

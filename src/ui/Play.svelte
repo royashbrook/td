@@ -101,8 +101,6 @@
   // ------------------------------------------------------------------ the loop: real time in, fixed steps out
   const prev = new Map<number, Pos>();
   let raf = 0, last = 0, acc = 0, sinceSave = 0, done = false;
-  /** the snacks there were when this wave began (or when this screen opened on it), to tell the player what it cost */
-  let snacksBefore = 0;
   function handle(events: Ev[], now: number) {
     for (const e of events) {
       if (e.t === "shot" || e.t === "zap") sound.play("shot");
@@ -110,8 +108,7 @@
       else if (e.t === "snack") sound.play("snack");
       else if (e.t === "cleared") {
         sound.play("cleared");
-        say(waveDone(e.bonus, snacksBefore - world.snacks, skin.names));
-        snacksBefore = world.snacks;
+        say(waveDone(e.bonus, e.lost, skin.names));
         onSave();
       }
     }
@@ -176,7 +173,6 @@
     if (stage) observer.observe(stage);
     fit();
     syncHud();
-    snacksBefore = world.snacks;
     document.addEventListener("visibilitychange", visibility);
     raf = requestAnimationFrame(frame);
   });

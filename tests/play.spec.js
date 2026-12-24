@@ -156,6 +156,42 @@ test.describe("phone portrait", () => {
   });
 });
 
+test.describe("the end of a wave counts only what that wave took", () => {
+  test("a wave that began with 8 of 10 snacks and lost one says one", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostLost(0, 8, { wave: 2, waveSnacks: 8 }) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("phew! 1 veggie got nibbled. +19 coins");
+  });
+  test("a clean wave after earlier losses is a hooray", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostWon(0, 2, { snacks: 8, waveSnacks: 8 }) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("hooray! +19 coins");
+  });
+  test("a snack lost before a reload still counts when the wave ends", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostWon(0, 1, { snacks: 9, waveSnacks: 10 }) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("phew! 1 veggie got nibbled. +17 coins");
+  });
+  test("a snack lost before a trip to the maps still counts when the wave ends", async ({ page }) => {
+    // one critter at the door now, and one more in a few seconds that the tower shoos to end the wave
+    const w = JSON.parse(almostWon(0, 1));
+    const door = JSON.parse(almostLost(0, 10)).critters[0];
+    w.critters = [door];
+    w.pending = [{ at: 150, kind: "normal", path: 0, hp: 0.5 }];
+    await seed(page, { [KEY.run]: JSON.stringify(w) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect.poll(async () => (await run(page)).snacks).toBe(9);
+    await page.locator("#pause").click();
+    await page.locator("#maps").click();
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("phew! 1 veggie got nibbled. +17 coins", { timeout: 30000 });
+  });
+});
+
 test("running out of snacks ends it kindly, with a try again that starts fresh", async ({ page }) => {
   await seed(page, { [KEY.run]: almostLost(0) });
   await page.goto("/");
