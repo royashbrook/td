@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { KEY, SIZES, allOpen, almostLost, almostWon, buildAt, openMap, run, seed, state, stars, stepsIn } from "./helpers.js";
+import { KEY, PHONES, SIZES, allOpen, almostLost, almostWon, buildAt, openMap, run, seed, state, stars, stepsIn } from "./helpers.js";
 import { TOWERS } from "../src/engine/rules.ts";
 
 test("play starts the first map at once, with a hint to build", async ({ page }) => {
@@ -150,20 +150,27 @@ test("the last critter shooed wins the map: stars, a saved best, and the next ma
   await expect(page.locator("#play")).toContainText("the long bend");
 });
 
+for (const [name, viewport] of Object.entries(PHONES))
+  test.describe(name, () => {
+    test.use({ viewport });
+    test("a wave that cost snacks ends with a kind word and the count, all of it on screen", async ({ page }) => {
+      await seed(page, { [KEY.run]: almostLost(0, 10) }, { skin: "space" });
+      await page.goto("/");
+      await page.locator("#play").click();
+      const toast = page.locator(".toast");
+      await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins");
+      expect((await run(page)).snacks).toBe(9);
+      // the whole call, both lines of it, inside the stage that clips it
+      const inside = async () => {
+        const t = await toast.boundingBox(), s = await page.locator(".stage").boundingBox();
+        return { left: Math.round(t.x - s.x), right: Math.round(s.x + s.width - t.x - t.width), top: Math.round(t.y - s.y), bottom: Math.round(s.y + s.height - t.y - t.height) };
+      };
+      await expect.poll(async () => Object.entries(await inside()).filter(([, gap]) => gap < 0)).toEqual([]);
+    });
+  });
+
 test.describe("phone portrait", () => {
   test.use({ viewport: SIZES["phone portrait"] });
-  test("a wave that cost snacks ends with a kind word and the count, all of it on screen", async ({ page }) => {
-    await seed(page, { [KEY.run]: almostLost(0, 10) }, { skin: "space" });
-    await page.goto("/");
-    await page.locator("#play").click();
-    const toast = page.locator(".toast");
-    await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins");
-    expect((await run(page)).snacks).toBe(9);
-    const t = await toast.boundingBox(), s = await page.locator(".stage").boundingBox();
-    expect(t.x).toBeGreaterThanOrEqual(s.x);
-    expect(t.x + t.width).toBeLessThanOrEqual(s.x + s.width);
-    expect(t.y + t.height).toBeLessThanOrEqual(s.y + s.height);
-  });
   test("a wave with no snack lost is still a hooray", async ({ page }) => {
     await seed(page, { [KEY.run]: almostWon(0, 1) });
     await page.goto("/");

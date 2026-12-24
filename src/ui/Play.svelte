@@ -232,6 +232,14 @@
   // never bigger than the gap between two spots, so on a phone each spot still owns its own 44px
   const spotSize = $derived(Math.max(44, Math.min(size.tile * 0.95, size.tile * SPOT_SPACING - 1)));
   const labelTop = $derived(size.top >= 52 ? size.top - 46 : size.top + 10);
+  /** the call's own height, once it is on screen: a long one is two lines on a phone */
+  let toastH = $state(0);
+  // under the board when there is room, lifted to stay whole inside the stage when it is tall; with no
+  // room under the board, over its bottom edge
+  const toastTop = $derived.by(() => {
+    const h = toastH || 36;
+    return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
+  });
   const hint = $derived(
     hud.wave === 0 && selected === null
       ? hud.towers === 0 ? "tap a + to build a tower" : "tap start when you are ready"
@@ -301,7 +309,7 @@
       {/if}
     {/if}
     {#if hint}<span class="hint" style:top={`${labelTop}px`}>{hint}</span>{/if}
-    {#if toast}<span class="toast" role="status" style:top={`${size.h - size.bottom >= 52 ? size.bottom + 10 : size.bottom - 46}px`}>{toast}</span>{/if}
+    {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} style:top={`${toastTop}px`}>{toast}</span>{/if}
   </div>
 
   <div class="controls">

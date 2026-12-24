@@ -18,6 +18,12 @@ export const SIZES = {
   "ipad landscape": { width: 1180, height: 820 },
   "phone portrait": { width: 390, height: 844 },
 };
+/** the phone the game is laid out for, and two shorter, narrower ones that are common too */
+export const PHONES = {
+  "phone portrait": SIZES["phone portrait"],
+  "small phone": { width: 375, height: 667 },
+  "smallest phone": { width: 360, height: 640 },
+};
 
 /** what the page is really holding */
 export const state = (page) => page.evaluate(() => window.__game.state());
