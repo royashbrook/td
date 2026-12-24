@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { KEY, PHONES, SIZES, allOpen, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
+import { KEY, PHONES, SIZES, allOpen, almostLost, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
 import { MAPS } from "../src/content/maps.ts";
 import { saveWorld } from "../src/engine/save.ts";
 import { build, createWorld } from "../src/engine/sim.ts";
@@ -158,6 +158,41 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES })) {
     });
   });
 }
+
+for (const [name, viewport] of Object.entries(PHONES))
+  test.describe(name, () => {
+    test.use({ viewport });
+    test("the label over an open ring and the call at the end of a wave never cover each other", async ({ page }) => {
+      // a critter a step or so from home, so the ring is open first and the wave ends under it
+      const w = JSON.parse(almostLost(0, 10));
+      w.critters[0].d -= 1.5;
+      await seed(page, { [KEY.run]: JSON.stringify(w) }, { skin: "sweets" });
+      await page.goto("/");
+      await page.locator("#play").click();
+      const found = [];
+      const look = async (when) => {
+        const clash = await page.evaluate(() => {
+          const a = document.querySelector(".ring-label")?.getBoundingClientRect(), b = document.querySelector(".toast")?.getBoundingClientRect();
+          return !!a && !!b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+        });
+        if (clash) found.push(`${when}: the label and the call overlap`);
+        for (const c of await coveredRing(page)) found.push(`${when}: ${c}`);
+      };
+      await page.locator('[data-spot="0"]').click();
+      await expect(page.locator(".toast")).toContainText("got nibbled");
+      await settled(page);
+      await look("spot 0, open as the wave ended");
+      // and rings opened while the call is up
+      for (const spot of [1, 2]) {
+        await page.locator(`[data-spot="${spot}"]`).click();
+        await expect(page.locator(".ring-btn")).toHaveCount(4);
+        await settled(page);
+        await expect(page.locator(".toast")).toBeVisible();
+        await look(`spot ${spot}, opened under the call`);
+      }
+      expect(found).toEqual([]);
+    });
+  });
 
 test("turning the ipad mid-game keeps the game, the board fits again, and pause is still there", async ({ page }) => {
   await page.setViewportSize(SIZES["ipad portrait"]);

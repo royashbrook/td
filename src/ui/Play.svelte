@@ -244,11 +244,14 @@
   /** the label's own size, once it is on screen */
   let ringLabel = $state({ w: 0, h: 0 });
   // the label over the ring never hides a tower or its price: above the board, else under it, else on
-  // the board's top or bottom edge, whichever no ring button is under
+  // the board's top or bottom edge, whichever no ring button is under. a call that is up (both sit in the
+  // middle) takes its own rows, so the label never lands on it either
   const ringLabelTop = $derived.by(() => {
     const w = ringLabel.w || 200, h = ringLabel.h || 26;
+    const callTop = toast ? toastTop - 4 : Infinity, callBottom = toast ? toastTop + (toastH || 36) + 4 : -Infinity;
     const clear = (top: number) =>
-      !ring.some((p) => Math.abs(p.x - size.w / 2) < w / 2 + BTN / 2 && Math.abs(p.y - (top + h / 2)) < h / 2 + BTN / 2);
+      !ring.some((p) => Math.abs(p.x - size.w / 2) < w / 2 + BTN / 2 && Math.abs(p.y - (top + h / 2)) < h / 2 + BTN / 2) &&
+      (top + h <= callTop || top >= callBottom);
     const under = size.h - size.bottom >= h + 20 ? size.bottom + 10 : size.bottom - h - 10;
     return [labelTop, under, size.top + 10, size.bottom - h - 10].find(clear) ?? labelTop;
   });
