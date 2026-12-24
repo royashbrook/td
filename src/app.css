@@ -222,7 +222,9 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 .count svg { width: 28px; height: 28px; }
 .coin-icon circle { fill: var(--coin); stroke: var(--coin-edge); stroke-width: 2; }
 .coin-icon path { fill: none; stroke: var(--coin-edge); stroke-width: 2; }
-.wave-count { font-weight: 800; color: var(--ink-dim); padding: 0 6px; white-space: nowrap; }
+/* the wave label always has a row of its own under the counters, so more coins or a longer label can
+   never wrap it down and push the board under a finger */
+.wave-count { font-weight: 800; color: var(--ink-dim); padding: 0 6px; white-space: nowrap; flex-basis: 100%; }
 .hud .grow { flex: 1 1 auto; }
 .wide-only { display: none; }
 .stage { grid-area: stage; position: relative; min-height: 0; min-width: 0; margin: 0 6px; overflow: hidden; touch-action: manipulation; }
@@ -302,6 +304,7 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
   .stage { margin: 8px 0 8px 8px; }
   .hud { flex-direction: column; align-items: stretch; padding: 18px 10px 0; }
   .hud .grow { display: none; }
+  .wave-count { flex-basis: auto; }
   .wide-only { display: inline; }
   .controls { flex-direction: column; align-items: stretch; padding: 0 10px 12px; }
   .go { min-width: 0; }

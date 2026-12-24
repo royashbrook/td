@@ -1,5 +1,13 @@
 import { test, expect } from "./fixtures.js";
-import { SIZES, allOpen, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
+import { KEY, SIZES, allOpen, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
+import { MAPS } from "../src/content/maps.ts";
+import { saveWorld } from "../src/engine/save.ts";
+import { createWorld } from "../src/engine/sim.ts";
+
+/** the game in progress on a map, with some of the world set by hand */
+const saved = (map, over) => saveWorld(Object.assign(createWorld(map, 9), over));
+/** a wave under way whose critters are a long way off, so nothing changes while it is measured */
+const underWay = { phase: "wave", pending: [{ at: 1e9, kind: "normal", path: 0, hp: 12 }] };
 
 for (const [name, viewport] of Object.entries(SIZES)) {
   test.describe(name, () => {
@@ -43,6 +51,35 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         expect(await smallTargets(page)).toEqual([]);
         await page.locator(`[data-spot="${spot}"]`).click();
       }
+    });
+
+    test("the board stays put when the coins or the wave label change", async ({ context }) => {
+      const map = MAPS.at(-1), n = map.waves.length;
+      const states = [
+        ["99 coins before the first wave", { coins: 99 }],
+        ["150 coins before the first wave", { coins: 150 }],
+        ["7 coins in wave 1", { coins: 7, wave: 1, ...underWay }],
+        ["1234 coins in wave 1", { coins: 1234, wave: 1, ...underWay }],
+        [`100 coins between waves ${n - 1} and ${n}`, { coins: 100, wave: n - 1 }],
+        [`9999 coins in wave ${n}`, { coins: 9999, wave: n, ...underWay }],
+      ];
+      const seen = [];
+      for (const [name, over] of states) {
+        // a fresh tab each time: a page that is left writes its own game back as it goes
+        for (const old of context.pages()) await old.close();
+        const page = await context.newPage();
+        await seed(page, { ...allOpen(), [KEY.run]: saved(map, over) });
+        await page.goto("/");
+        await page.locator("#play").click();
+        await settled(page);
+        const now = await page.evaluate(() => {
+          const s = document.querySelector(".stage").getBoundingClientRect();
+          const p = document.querySelector('[data-spot="0"]').getBoundingClientRect();
+          return { label: document.querySelector("#wave").textContent, board: [s.x, s.y, s.width, s.height, p.x, p.y].map(Math.round) };
+        });
+        seen.push({ name, ...now });
+      }
+      for (const s of seen) expect(s.board, `board at ${s.name} ("${s.label}") against ${seen[0].name}`).toEqual(seen[0].board);
     });
   });
 }
