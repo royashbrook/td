@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SKINS } from "../src/skins/index.ts";
-import { waveDone, waveLabel } from "../src/ui/words.ts";
+import { toastTime, waveDone, waveLabel } from "../src/ui/words.ts";
 
 const garden = SKINS.find((s) => s.id === "garden").names;
 
@@ -13,6 +13,16 @@ test("a clean wave is a hooray, and a wave that cost snacks says so kindly, with
     assert.ok(waveDone(17, 2, s.names).includes(`2 ${s.names.snacks} got nibbled`), s.id);
     assert.ok(waveDone(17, 1, s.names).includes(`1 ${s.names.snack} got nibbled`), s.id);
   }
+});
+
+test("a short call stays up as long as ever, and a longer one long enough to read", () => {
+  const space = SKINS.find((s) => s.id === "space").names;
+  assert.equal(toastTime("wave 2!"), 1800);
+  assert.equal(toastTime(waveDone(17, 0, garden)), 1800);
+  const phew = toastTime(waveDone(17, 1, space));
+  assert.ok(phew >= 3500, `a two line call is up ${phew}ms`);
+  assert.ok(phew <= 6000, "and never hangs about for ages");
+  assert.ok(toastTime(waveDone(17, 3, garden)) <= phew, "more words, never less time");
 });
 
 test("the wave label names the wave under way, and between waves the one coming next", () => {

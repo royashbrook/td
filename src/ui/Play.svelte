@@ -10,7 +10,7 @@
   import { createScene, type Pos, type Scene } from "../view/scene.ts";
   import Art from "./Art.svelte";
   import { ICONS } from "./icons.ts";
-  import { waveDone, waveLabel } from "./words.ts";
+  import { toastTime, waveDone, waveLabel } from "./words.ts";
 
   let {
     world, map, skin, sound, paused, calm, fast = $bindable(false), onSave, onEnd, onPause,
@@ -46,7 +46,7 @@
   function say(text: string) {
     toast = text;
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast = ""), 1800);
+    toastTimer = setTimeout(() => (toast = ""), toastTime(text));
   }
 
   // ------------------------------------------------------------------ what the player does

@@ -7,6 +7,11 @@ export function waveDone(bonus: number, lost: number, names: Pick<Names, "snack"
   return `phew! ${lost} ${lost === 1 ? names.snack : names.snacks} got nibbled. +${bonus} coins`;
 }
 
+/** how long a call stays up, ms: a short one as ever, a longer one by its length, for a young reader */
+export function toastTime(text: string): number {
+  return Math.min(6000, Math.max(1800, text.length * 90));
+}
+
 /** which wave: before the first, how many there are; during one, that one; between two, the next */
 export function waveLabel(wave: number, total: number, phase: string): string {
   if (!wave) return `${total} waves`;
