@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { KEY, allOpen, almostLost, almostWon, buildAt, openMap, run, seed, state, stars, stepsIn } from "./helpers.js";
+import { KEY, SIZES, allOpen, almostLost, almostWon, buildAt, openMap, run, seed, state, stars, stepsIn } from "./helpers.js";
 import { TOWERS } from "../src/engine/rules.ts";
 
 test("play starts the first map at once, with a hint to build", async ({ page }) => {
@@ -119,6 +119,29 @@ test("the last critter shooed wins the map: stars, a saved best, and the next ma
   await page.reload();
   await expect(page.locator('[data-map="first-steps"]')).toHaveAttribute("aria-label", "first steps, 3 of 3 stars");
   await expect(page.locator("#play")).toContainText("the long bend");
+});
+
+test.describe("phone portrait", () => {
+  test.use({ viewport: SIZES["phone portrait"] });
+  test("a wave that cost snacks ends with a kind word and the count, all of it on screen", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostLost(0, 10) }, { skin: "space" });
+    await page.goto("/");
+    await page.locator("#play").click();
+    const toast = page.locator(".toast");
+    await expect(toast).toHaveText("phew! 1 star snack got nibbled. +17 coins");
+    expect((await run(page)).snacks).toBe(9);
+    const t = await toast.boundingBox(), s = await page.locator(".stage").boundingBox();
+    expect(t.x).toBeGreaterThanOrEqual(s.x);
+    expect(t.x + t.width).toBeLessThanOrEqual(s.x + s.width);
+    expect(t.y + t.height).toBeLessThanOrEqual(s.y + s.height);
+  });
+  test("a wave with no snack lost is still a hooray", async ({ page }) => {
+    await seed(page, { [KEY.run]: almostWon(0, 1) });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".toast")).toHaveText("hooray! +17 coins");
+    expect((await run(page)).snacks).toBe(10);
+  });
 });
 
 test("running out of snacks ends it kindly, with a try again that starts fresh", async ({ page }) => {

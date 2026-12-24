@@ -30,6 +30,8 @@ export interface Names {
   home: string;
   /** what the critters are after, said as "snacks" in every skin's own words */
   snacks: string;
+  /** one of them */
+  snack: string;
 }
 
 export interface Skin {

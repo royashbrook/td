@@ -32,6 +32,7 @@ export const garden: Skin = {
     critters: { normal: "bunny", quick: "little bunny", tough: "snail", flyer: "crow", boss: "big bunny" },
     home: "veggie patch",
     snacks: "veggies",
+    snack: "veggie",
   },
   ground: {
     base: "#9fd67a",

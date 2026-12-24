@@ -64,26 +64,32 @@ function reachable(map, kind) {
   throw Error("no spot reaches the path");
 }
 
-/** a game on its last wave with one critter, nearly shooed, in front of a tower: it is won in a moment */
-export function almostWon(mapIndex = 0) {
+/**
+ * a game on its last wave with one critter, nearly shooed, in front of a tower: it is won in a moment.
+ * on an earlier wave, that wave is cleared in a moment with no snack lost
+ */
+export function almostWon(mapIndex = 0, wave = MAPS[mapIndex].waves.length) {
   const map = MAPS[mapIndex];
   const w = createWorld(map, 9);
   const { spot, d } = reachable(map, "zap");
   build(w, map, spot, "zap");
-  w.wave = map.waves.length;
+  w.wave = wave;
   w.phase = "wave";
   w.critters = [{ id: 1, kind: "normal", path: 0, d, off: 0, hp: 0.5, max: 12, slowUntil: 0, slowBy: 1 }];
   w.nextId = 2;
   return saveWorld(w);
 }
 
-/** a game with one snack left and a critter at the door: it is lost in a moment */
-export function almostLost(mapIndex = 0) {
+/**
+ * a game on wave 1 with one snack left and a critter at the door: it is lost in a moment. with more
+ * snacks, one goes and the wave is over
+ */
+export function almostLost(mapIndex = 0, snacks = 1) {
   const map = MAPS[mapIndex];
   const w = createWorld(map, 9);
   w.wave = 1;
   w.phase = "wave";
-  w.snacks = 1;
+  w.snacks = snacks;
   w.critters = [{ id: 1, kind: "normal", path: 0, d: tracksOf(map)[0].length - 0.05, off: 0, hp: 12, max: 12, slowUntil: 0, slowBy: 1 }];
   w.nextId = 2;
   return saveWorld(w);

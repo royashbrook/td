@@ -29,6 +29,7 @@ export const space: Skin = {
     critters: { normal: "blob", quick: "zippy blob", tough: "big blob", flyer: "comet", boss: "giant blob" },
     home: "moon base",
     snacks: "star snacks",
+    snack: "star snack",
   },
   ground: {
     base: "#232a5c",

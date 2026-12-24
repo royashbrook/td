@@ -10,6 +10,7 @@
   import { createScene, type Pos, type Scene } from "../view/scene.ts";
   import Art from "./Art.svelte";
   import { ICONS } from "./icons.ts";
+  import { waveDone } from "./words.ts";
 
   let {
     world, map, skin, sound, paused, calm, fast = $bindable(false), onSave, onEnd, onPause,
@@ -100,6 +101,8 @@
   // ------------------------------------------------------------------ the loop: real time in, fixed steps out
   const prev = new Map<number, Pos>();
   let raf = 0, last = 0, acc = 0, sinceSave = 0, done = false;
+  /** the snacks there were when this wave began (or when this screen opened on it), to tell the player what it cost */
+  let snacksBefore = 0;
   function handle(events: Ev[], now: number) {
     for (const e of events) {
       if (e.t === "shot" || e.t === "zap") sound.play("shot");
@@ -107,7 +110,8 @@
       else if (e.t === "snack") sound.play("snack");
       else if (e.t === "cleared") {
         sound.play("cleared");
-        say(`hooray! +${e.bonus} coins`);
+        say(waveDone(e.bonus, snacksBefore - world.snacks, skin.names));
+        snacksBefore = world.snacks;
         onSave();
       }
     }
@@ -172,6 +176,7 @@
     if (stage) observer.observe(stage);
     fit();
     syncHud();
+    snacksBefore = world.snacks;
     document.addEventListener("visibilitychange", visibility);
     raf = requestAnimationFrame(frame);
   });
