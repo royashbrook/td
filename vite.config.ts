@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 // the game's name and promise live in game.json and nowhere else: the page, the manifest, the
 // worker's cache name and the storage keys all read it from there
-const game = JSON.parse(readFileSync("game.json", "utf8")) as { id: string; name: string; about: string };
+const game = JSON.parse(readFileSync("game.json", "utf8")) as { id: string; name: string; host: string; about: string };
 const ETHOS = "no ads, no lives, no timers, nothing to buy, no accounts, no cookies, nothing sold or shared.";
 const description = `${game.name}: ${game.about} ${ETHOS}`;
 const SURFACE = "#f1f8e6";
@@ -36,6 +36,7 @@ export default defineConfig({
         html
           .replaceAll("%GAME_BUILD%", process.env.GAME_BUILD || "development")
           .replaceAll("%GAME_NAME%", game.name)
+          .replaceAll("%GAME_HOST%", game.host)
           .replaceAll("%GAME_DESCRIPTION%", description)
           .replaceAll("%GAME_SURFACE%", SURFACE),
       generateBundle() {
