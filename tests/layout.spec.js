@@ -254,6 +254,9 @@ const sweepLabels = (page, sell) =>
           out.push([room ? "a ring button on the call, with room elsewhere" : "a ring button on the call, no room elsewhere", `${at}: ${btn.id} over "${call.textContent}"`]);
       }
       if (call && overlap(L, box(call))) out.push(["the label on the call", `${at}: "${label.textContent}" over "${call.textContent}"`]);
+      // an empty spot under the label is only counted: it still takes a tap, and its + shows round the label
+      for (const s of document.querySelectorAll('.spot[data-tower=""][aria-expanded="false"]'))
+        if (overlap(L, box(s))) out.push(["the label on an empty spot", `${at}: "${label.textContent}" over spot ${s.dataset.spot}`]);
       const towers = [...document.querySelectorAll('.spot:not([data-tower=""])')];
       const under = towers.filter((t) => overlap(L, box(t)));
       if (under.length) {
@@ -319,7 +322,7 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES, ...SIDEWAYS
       const count = (kind) => found.filter((f) => f.kind === kind).length;
       const kinds = [...new Set(found.map((f) => f.kind))];
       console.log(`${name}: ${kinds.map((k) => `${k} ${count(k)}`).join(", ") || "nothing covered"}`);
-      const allowed = ["a ring button on the call, no room elsewhere", "the label on a tower, no room elsewhere"];
+      const allowed = ["a ring button on the call, no room elsewhere", "the label on a tower, no room elsewhere", "the label on an empty spot"];
       expect(found.filter((f) => !allowed.includes(f.kind)).map((f) => `${f.kind}, ${f.where}`)).toEqual([]);
     });
   });

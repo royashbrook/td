@@ -274,19 +274,22 @@
     return [...usual, ...anywhere];
   });
   // the label over the ring never hides a tower picture or price on the ring. it goes to the first place
-  // that hides nothing: no ring button, no call that is up, no tower on the board. when there is no such
-  // place it hides as few towers as it can, then the call, and never anything on the ring
+  // that hides nothing: no ring button, no call that is up, no tower or empty spot on the board. when
+  // there is no such place it hides as few towers as it can, then empty spots, then the call, and never
+  // anything on the ring
   const ringLabelAt = $derived.by(() => {
     const w = ringLabel.w || 200, h = ringLabel.h || 26, m = 4;
     const hits = (p: { x: number; top: number }, o: Box) => p.x - w / 2 - m < o.r && p.x + w / 2 + m > o.l && p.top - m < o.b && p.top + h + m > o.t;
     const buttons = ring.map((p) => around(p, BTN / 2));
     const tw = toastW || size.w;
     const calls: Box[] = toast ? [{ l: size.w / 2 - tw / 2, t: toastTop, r: size.w / 2 + tw / 2, b: toastTop + (toastH || 36) }] : [];
-    const towers = spots.filter((_, i) => i === selected || look(i, hud.levels)).map((p) => around(p, spotSize / 2));
+    const built = (i: number) => i === selected || !!look(i, hud.levels);
+    const towers = spots.filter((_, i) => built(i)).map((p) => around(p, spotSize / 2));
+    const empty = spots.filter((_, i) => !built(i)).map((p) => around(p, spotSize / 2));
     const keepsClear = (...of: Box[][]) => (p: { x: number; top: number }) => !of.some((boxes) => boxes.some((o) => hits(p, o)));
     let best: { x: number; top: number } | undefined, fewest = Infinity;
     for (const p of ringLabelPlaces.filter(keepsClear(buttons, calls))) {
-      const n = towers.filter((o) => hits(p, o)).length;
+      const n = towers.filter((o) => hits(p, o)).length * 100 + empty.filter((o) => hits(p, o)).length;
       if (n < fewest) [best, fewest] = [p, n];
       if (!n) break;
     }
