@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SKINS } from "../src/skins/index.ts";
-import { toastTime, waveDone, waveLabel } from "../src/ui/words.ts";
+import { needMore, toastTime, waveDone, waveLabel } from "../src/ui/words.ts";
 
 const garden = SKINS.find((s) => s.id === "garden").names;
 
@@ -23,6 +23,11 @@ test("a short call stays up as long as ever, and a longer one long enough to rea
   assert.ok(phew >= 3500, `a two line call is up ${phew}ms`);
   assert.ok(phew <= 6000, "and never hangs about for ages");
   assert.ok(toastTime(waveDone(17, 3, garden)) <= phew, "a shorter call is never up longer than a longer one");
+});
+
+test("a tap on something too dear is told how many more coins it takes", () => {
+  assert.equal(needMore(15), "you need 15 more coins");
+  assert.equal(needMore(1), "you need 1 more coin");
 });
 
 test("the wave label names the wave under way, and between waves the one coming next", () => {

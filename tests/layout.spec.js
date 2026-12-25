@@ -1,49 +1,13 @@
 import { test, expect } from "./fixtures.js";
-import { KEY, PHONES, SIDEWAYS, SIZES, allOpen, almostLost, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
+import { KEY, PHONES, SIZES, allOpen, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
 import { MAPS } from "../src/content/maps.ts";
 import { saveWorld } from "../src/engine/save.ts";
-import { build, createWorld, tracksOf } from "../src/engine/sim.ts";
+import { createWorld } from "../src/engine/sim.ts";
 
 /** the game in progress on a map, with some of the world set by hand */
 const saved = (map, over) => saveWorld(Object.assign(createWorld(map, 9), over));
 /** a wave under way whose critters are a long way off, so nothing changes while it is measured */
 const underWay = { phase: "wave", pending: [{ at: 1e9, kind: "normal", path: 0, hp: 12 }] };
-
-/**
- * every tower picture and price on the open ring, checked for being covered: the price by its own
- * picture or anything else, and both by the label over the ring or any other call on the board
- */
-const coveredRing = (page) =>
-  page.evaluate(() => {
-    const out = [];
-    const box = (el) => el.getBoundingClientRect();
-    const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    const calls = [...document.querySelectorAll(".ring-label, .hint, .toast")].filter((el) => el.offsetParent !== null);
-    for (const btn of document.querySelectorAll(".ring-btn")) {
-      const name = btn.id || btn.dataset.kind;
-      // the label is not hit by a tap (it lets taps through), so it is measured by its box, as the picture is
-      for (const part of btn.querySelectorAll("canvas, .price"))
-        for (const call of calls)
-          if (overlap(box(part), box(call))) out.push(`${name}: "${call.textContent}" covers the ${part.matches("canvas") ? "picture" : "price"}`);
-      const price = btn.querySelector(".price");
-      const p = box(price), b = box(btn);
-      // the picture as drawn: the canvas itself, which is what covered the price
-      const icon = btn.querySelector("canvas");
-      if (icon && overlap(box(icon), p))
-        out.push(`${name}: the picture overlaps the price by ${Math.round(Math.min(box(icon).bottom, p.bottom) - Math.max(box(icon).top, p.top))}px`);
-      // the middle and both ends of the price line are the price itself, not the picture or a neighbour
-      for (const x of [p.left + 2, (p.left + p.right) / 2, p.right - 2]) {
-        const hit = document.elementFromPoint(x, (p.top + p.bottom) / 2);
-        if (!price.contains(hit)) out.push(`${name}: ${hit?.tagName.toLowerCase()}.${hit?.className} sits over the price`);
-      }
-      // and it is inside the round button, not hanging out of it
-      const r = b.width / 2, cx = b.left + r, cy = b.top + r;
-      for (const [x, y] of [[p.left, p.top], [p.right, p.top], [p.left, p.bottom], [p.right, p.bottom]])
-        if (Math.hypot(x - cx, y - cy) > r) out.push(`${name}: the price spills out of the button`);
-      if (Math.min(b.width, b.height) < 72) out.push(`${name}: the button shrank to ${Math.round(b.width)}px`);
-    }
-    return out;
-  });
 
 for (const [name, viewport] of Object.entries(SIZES)) {
   test.describe(name, () => {
@@ -79,14 +43,6 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         return c.flatMap((p, i) => c.slice(i + 1).filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r).map(() => i));
       });
       expect(touching).toEqual([]);
-      // the ring round a spot near each corner of the board stays on screen and clear to tap
-      for (const spot of [0, 12]) {
-        await page.locator(`[data-spot="${spot}"]`).click();
-        await expect(page.locator(".ring-btn")).toHaveCount(4);
-        expect(await offScreen(page, ".ring-btn")).toEqual([]);
-        expect(await smallTargets(page)).toEqual([]);
-        await page.locator(`[data-spot="${spot}"]`).click();
-      }
     });
   });
 }
@@ -125,200 +81,8 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES })) {
       for (const s of seen) expect(s.board, `board at ${s.name} ("${s.label}") against ${seen[0].name}`).toEqual(seen[0].board);
       for (const s of seen) expect(s.off, `the label "${s.label}" at ${s.name} is all on screen`).toEqual([]);
     });
-
-    test("every tower picture and price on the ring is in plain sight, in every skin, round every spot", async ({ context }) => {
-      test.setTimeout(240000);
-      const map = MAPS[0];
-      // one game with every spot free, for the build ring, and one with a tower on every spot, for the upgrade
-      const empty = createWorld(map, 9);
-      empty.coins = 60;
-      const full = createWorld(map, 9);
-      full.coins = 9999;
-      map.spots.forEach((_, i) => build(full, map, i, "splash"));
-      full.coins = 60;
-      const found = [];
-      for (const skin of ["garden", "space", "sweets"])
-        for (const w of [empty, full]) {
-          for (const old of context.pages()) await old.close();
-          const page = await context.newPage();
-          await seed(page, { [KEY.run]: saveWorld(w) }, { skin });
-          await page.goto("/");
-          await page.locator("#play").click();
-          await expect(page.locator(".play")).toBeVisible();
-          for (let spot = 0; spot < map.spots.length; spot++) {
-            await page.locator(`[data-spot="${spot}"]`).click();
-            await expect(page.locator(".ring-btn")).toHaveCount(w === full ? 2 : 4);
-            await settled(page);
-            for (const c of await coveredRing(page)) found.push(`${skin} spot ${spot}: ${c}`);
-            await page.locator(`[data-spot="${spot}"]`).click();
-            await expect(page.locator(".ring-btn")).toHaveCount(0);
-          }
-        }
-      expect(found).toEqual([]);
-    });
   });
 }
-
-// the phones, and the ipad and a phone on their sides, where the board leaves no room above or under it
-const ringFirst = [
-  ...Object.entries(PHONES).map(([name, viewport]) => [name, viewport, "first-steps", [0, 1, 2]]),
-  ["ipad landscape", SIZES["ipad landscape"], "long-bend", [1, 2]],
-  ["phone landscape", SIDEWAYS["phone landscape"], "zigzag", [1, 2]],
-];
-for (const [name, viewport, mapId, [first, ...more]] of ringFirst)
-  test.describe(name, () => {
-    test.use({ viewport });
-    test(`the label over an open ring and the call at the end of a wave never cover each other, ${mapId}`, async ({ page }) => {
-      // a critter a step or so from home, so the ring is open first and the wave ends under it
-      const i = MAPS.findIndex((m) => m.id === mapId);
-      const w = JSON.parse(almostLost(i, MAPS[i].snacks));
-      w.critters[0].d -= 1.5;
-      await seed(page, { [KEY.run]: JSON.stringify(w) }, { skin: "sweets" });
-      await page.goto("/");
-      await page.locator("#play").click();
-      const found = [];
-      const look = async (when) => {
-        // a label that is not there covers nothing, so first it has to be there, whole, in plain sight
-        await expect(page.locator(".ring-label"), `${when}: the label is on screen`).toBeVisible();
-        expect(await offScreen(page, ".ring-label"), `${when}: the label is all on screen`).toEqual([]);
-        const clash = await page.evaluate(() => {
-          const a = document.querySelector(".ring-label")?.getBoundingClientRect(), b = document.querySelector(".toast")?.getBoundingClientRect();
-          return !!a && !!b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-        });
-        if (clash) found.push(`${when}: the label and the call overlap`);
-        for (const c of await coveredRing(page)) found.push(`${when}: ${c}`);
-      };
-      await page.locator(`[data-spot="${first}"]`).click();
-      await expect(page.locator(".toast")).toContainText("got nibbled");
-      await settled(page);
-      await look(`spot ${first}, open as the wave ended`);
-      // and rings opened while the call is up
-      for (const spot of more) {
-        await page.locator(`[data-spot="${spot}"]`).click();
-        await expect(page.locator(".ring-btn")).toHaveCount(4);
-        await settled(page);
-        await expect(page.locator(".toast")).toBeVisible();
-        await look(`spot ${spot}, opened under the call`);
-      }
-      expect(found).toEqual([]);
-    });
-  });
-
-/** the call at the end of a wave held up for as long as a test needs it: only the game's call timer is stretched */
-const holdCalls = (page) =>
-  page.addInitScript(() => {
-    const later = window.setTimeout;
-    window.setTimeout = (fn, ms, ...rest) => later(fn, ms >= 1800 && ms <= 6000 ? 1e9 : ms, ...rest);
-  });
-/** a critter on the doorstep in wave 1, so the wave ends with a call in a moment */
-const atTheDoor = (map, w) =>
-  Object.assign(w, {
-    wave: 1, phase: "wave", nextId: w.nextId + 1,
-    critters: [{ id: w.nextId, kind: "normal", path: 0, d: tracksOf(map)[0].length - 0.05, off: 0, hp: 12, max: 12, slowUntil: 0, slowBy: 1 }],
-  });
-
-/**
- * every spot on the board opened in turn, and the ring's label measured against the ring's buttons, a call
- * that is up, the towers on the board and the edge of the stage. with `sell`, the sell question as well
- */
-const sweepLabels = (page, sell) =>
-  page.evaluate(async (sell) => {
-    const frame = () => new Promise(requestAnimationFrame);
-    const box = (el) => el.getBoundingClientRect();
-    const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-    // the label settles once it knows its own size: wait for two frames in a row with it in one place
-    const still = async () => {
-      let last = "";
-      for (let i = 0; i < 30; i++) {
-        await frame();
-        const now = JSON.stringify(box(document.querySelector(".ring-label")));
-        if (i > 1 && now === last) return;
-        last = now;
-      }
-    };
-    const out = [];
-    const look = (spot, what) => {
-      const label = document.querySelector(".ring-label"), L = box(label), stage = box(document.querySelector(".stage"));
-      const call = document.querySelector(".toast");
-      const at = `spot ${spot} ${what}`;
-      for (const btn of document.querySelectorAll(".ring-btn")) {
-        if (overlap(L, box(btn.querySelector(".price")))) out.push(["the label on a ring price", `${at}: "${label.textContent}" over ${btn.id}`]);
-        const picture = btn.querySelector("canvas");
-        if (picture && overlap(L, box(picture))) out.push(["the label on a ring picture", `${at}: "${label.textContent}" over ${btn.id}`]);
-      }
-      if (call && overlap(L, box(call))) out.push(["the label on the call", `${at}: "${label.textContent}" over "${call.textContent}"`]);
-      // an empty spot under the label is only counted: it still takes a tap, and its + shows round the label
-      for (const s of document.querySelectorAll('.spot[data-tower=""][aria-expanded="false"]'))
-        if (overlap(L, box(s))) out.push(["the label on an empty spot", `${at}: "${label.textContent}" over spot ${s.dataset.spot}`]);
-      const towers = [...document.querySelectorAll('.spot:not([data-tower=""])')];
-      const under = towers.filter((t) => overlap(L, box(t)));
-      if (under.length) {
-        // is there a place in the stage, 4px clear of every ring button, the call and every tower, that the label would fit?
-        const keep = [...document.querySelectorAll(".ring-btn"), ...(call ? [call] : []), ...towers].map(box);
-        let room = false;
-        for (let y = stage.top + 4; !room && y + L.height <= stage.bottom - 4; y += 8)
-          for (let x = stage.left + 4; !room && x + L.width <= stage.right - 4; x += 8)
-            room = !keep.some((o) => x - 4 < o.right && x + L.width + 4 > o.left && y - 4 < o.bottom && y + L.height + 4 > o.top);
-        for (const t of under)
-          out.push([room ? "the label on a tower, with room elsewhere" : "the label on a tower, no room elsewhere", `${at}: "${label.textContent}" over the tower on spot ${t.dataset.spot}`]);
-      }
-      if (L.left < stage.left || L.top < stage.top || L.right > stage.right || L.bottom > stage.bottom) out.push(["the label cut off", `${at}: "${label.textContent}"`]);
-    };
-    for (const spot of document.querySelectorAll(".spot")) {
-      spot.click();
-      await still();
-      look(spot.dataset.spot, "ring");
-      if (sell) {
-        document.querySelector("#sell").click();
-        await still();
-        look(spot.dataset.spot, "sell question");
-      }
-      spot.click();
-      await frame();
-    }
-    return out;
-  }, sell);
-
-// the label over the ring never hides a tower picture or price on the ring, on any map, at any size, with
-// or without a call up; and where there is room for it, it hides no call and no tower on the board either
-for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES, ...SIDEWAYS }))
-  test.describe(name, () => {
-    test.use({ viewport });
-    test("the label over the ring keeps clear of the ring, the call and the towers, round every spot on every map", async ({ context }) => {
-      test.setTimeout(600000);
-      const found = [];
-      for (const map of MAPS) {
-        const empty = () => Object.assign(createWorld(map, 9), { coins: 60 });
-        const full = () => {
-          const w = Object.assign(createWorld(map, 9), { coins: 99999 });
-          map.spots.forEach((_, i) => build(w, map, i, "splash"));
-          return Object.assign(w, { coins: 60 });
-        };
-        for (const [what, w, call] of [
-          ["build rings", empty(), false],
-          ["build rings with a call up", atTheDoor(map, empty()), true],
-          ["upgrade rings", full(), false],
-          ["upgrade rings with a call up", atTheDoor(map, full()), true],
-        ]) {
-          for (const old of context.pages()) await old.close();
-          const page = await context.newPage();
-          await holdCalls(page);
-          await seed(page, { [KEY.run]: saveWorld(w) }, { skin: "sweets" });
-          await page.goto("/");
-          await page.locator("#play").click();
-          await expect(page.locator(".play")).toBeVisible();
-          if (call) await expect(page.locator(".toast")).toBeVisible();
-          await settled(page);
-          for (const [kind, where] of await sweepLabels(page, w.towers.length > 0)) found.push({ kind, where: `${map.id} ${what} ${where}` });
-        }
-      }
-      const count = (kind) => found.filter((f) => f.kind === kind).length;
-      const kinds = [...new Set(found.map((f) => f.kind))];
-      console.log(`${name}: ${kinds.map((k) => `${k} ${count(k)}`).join(", ") || "nothing covered"}`);
-      const allowed = ["the label on a tower, no room elsewhere", "the label on an empty spot"];
-      expect(found.filter((f) => !allowed.includes(f.kind)).map((f) => `${f.kind}, ${f.where}`)).toEqual([]);
-    });
-  });
 
 test("turning the ipad mid-game keeps the game, the board fits again, and pause is still there", async ({ page }) => {
   await page.setViewportSize(SIZES["ipad portrait"]);

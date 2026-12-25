@@ -12,6 +12,11 @@ export function toastTime(text: string): number {
   return Math.min(6000, Math.max(1800, text.length * 90));
 }
 
+/** the answer to a tap on something that costs more than there is */
+export function needMore(coins: number): string {
+  return `you need ${coins} more ${coins === 1 ? "coin" : "coins"}`;
+}
+
 /** which wave: before the first, how many there are; during one, that one; between two, the next */
 export function waveLabel(wave: number, total: number, phase: string): string {
   if (!wave) return `${total} waves`;

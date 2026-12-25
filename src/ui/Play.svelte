@@ -7,11 +7,10 @@
   import type { Sound } from "../lib/sound.ts";
   import type { Skin } from "../skins/types.ts";
   import { paintIcon } from "../view/paint.ts";
-  import { createScene, type Pos, type Scene } from "../view/scene.ts";
+  import { createScene, layoutFor, PAD, type Pos, type Scene } from "../view/scene.ts";
   import Art from "./Art.svelte";
   import { ICONS } from "./icons.ts";
-  import { anywhere, around, placeLabel } from "./label.ts";
-  import { toastTime, waveDone, waveLabel } from "./words.ts";
+  import { needMore, toastTime, waveDone, waveLabel } from "./words.ts";
 
   let {
     world, map, skin, sound, paused, calm, fast = $bindable(false), onSave, onEnd, onPause,
@@ -30,8 +29,12 @@
 
   let stage = $state<HTMLDivElement>();
   let canvas = $state<HTMLCanvasElement>();
+  let tray = $state<HTMLDivElement>();
+  let controls = $state<HTMLDivElement>();
   let scene: Scene | null = null;
-  let size = $state({ w: 0, h: 0, tile: 0, cx: 0, cy: 0, top: 0, bottom: 0 });
+  /** the stage and the board in it, and where in the stage the tray begins: null when it is beside the board */
+  let size = $state<{ w: number; h: number; tile: number; top: number; bottom: number; tray: number | null; short: boolean }>(
+    { w: 0, h: 0, tile: 0, top: 0, bottom: 0, tray: null, short: false });
   let spots = $state<Pos[]>([]);
   let selected = $state<number | null>(null);
   let hud = $state({ coins: 0, snacks: 0, wave: 0, phase: "ready", canStart: false, towers: 0, levels: "" });
@@ -51,22 +54,35 @@
   }
 
   // ------------------------------------------------------------------ what the player does
+  /** what was tapped and cannot be bought: its price, or "top" for a tower that is as good as it gets */
+  let refused = $state<number | "top" | null>(null);
+  function refuse(what: number | "top") {
+    sound.play("nope");
+    refused = what;
+    // the answer shows where the wave message may be, and the tap just now is what matters
+    if (callOverHead) toast = "";
+  }
   function choose(i: number) {
     sound.play("tap");
     selling = false;
+    refused = null;
     selected = selected === i ? null : i;
   }
   function place(kind: TowerKind) {
     if (selected === null) return;
-    if (!build(world, map, selected, kind)) return sound.play("nope");
+    if (!build(world, map, selected, kind)) return refuse(TOWERS[kind].cost);
     sound.play("build");
     selected = null;
     syncHud();
     onSave();
   }
   function better() {
-    if (selected === null || !upgrade(world, selected)) return sound.play("nope");
+    const t = selected === null ? undefined : towerAt(world, selected);
+    if (selected === null || !t) return;
+    const cost = upgradeCost(t);
+    if (!upgrade(world, selected)) return refuse(cost ?? "top");
     sound.play("upgrade");
+    refused = null;
     syncHud();
     onSave();
   }
@@ -76,6 +92,8 @@
     if (!selling) {
       sound.play("tap");
       selling = true;
+      refused = null;
+      if (callOverHead) toast = "";
       return;
     }
     selling = false;
@@ -93,10 +111,13 @@
     syncHud();
     onSave();
   }
+  /** a tap on the board closes the tray. a tap anywhere but sell, on the board or the tray, takes the sell question back */
   function stageTap(e: MouseEvent) {
-    const on = (e.target as HTMLElement).closest("button");
-    if (on?.id !== "sell") selling = false;
-    if (!on) selected = null;
+    selling = false;
+    if (!(e.target as HTMLElement).closest("button")) selected = null;
+  }
+  function trayTap(e: MouseEvent) {
+    if (!(e.target as HTMLElement).closest("#sell")) selling = false;
   }
 
   // ------------------------------------------------------------------ the loop: real time in, fixed steps out
@@ -157,11 +178,20 @@
   };
 
   function fit() {
-    if (!stage || !scene) return;
+    if (!stage || !scene || !tray || !controls) return;
     const r = stage.getBoundingClientRect();
-    scene.resize(r.width, r.height, Math.min(3, devicePixelRatio || 1));
+    // upright, the tray goes under the board, inside the stage. held sideways it is in the side panel
+    const upright = matchMedia("(orientation: portrait)").matches;
+    const tall = upright ? tray.offsetHeight : 0;
+    const bare = layoutFor(r.width, r.height);
+    // on a very short screen there is no room for it there, so it borrows the start and 2x row while it is open
+    const short = upright && r.height - bare.size < tall + PAD;
+    scene.resize(r.width, r.height, Math.min(3, devicePixelRatio || 1), short ? Math.max(0, tall - controls.offsetHeight) : tall);
     const L = scene.layout;
-    size = { w: r.width, h: r.height, tile: L.tile, cx: L.x + L.size / 2, cy: L.y + L.size / 2, top: L.y, bottom: L.y + L.size };
+    size = {
+      w: r.width, h: r.height, tile: L.tile, top: L.y, bottom: L.y + L.size,
+      tray: upright ? r.height - tall + (short ? controls.offsetHeight : 0) : null, short,
+    };
     spots = map.spots.map((_, i) => scene!.spotPoint(i)!);
   }
   let observer: ResizeObserver | undefined;
@@ -171,7 +201,7 @@
     scene.setSkin(skin);
     scene.setMap(map);
     observer = new ResizeObserver(fit);
-    if (stage) observer.observe(stage);
+    for (const el of [stage, tray]) if (el) observer.observe(el);
     fit();
     syncHud();
     document.addEventListener("visibilitychange", visibility);
@@ -187,43 +217,7 @@
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", visibility);
   });
 
-  // ------------------------------------------------------------------ the ring of choices round a spot
-  const BTN = 72, GAP = 6;
-  /**
-   * where the ring of buttons goes round a spot: as close to it as fits, leaning toward the middle of
-   * the board, and never over another build spot or tower, so a tap meant for a neighbour can never
-   * buy something. the buttons stay inside the board area, clear of the counters and the controls
-   */
-  function ringAt(i: number, count: number): Pos[] {
-    const s = spots[i];
-    if (!s) return [];
-    const pad = BTN / 2 + 4, spotR = spotSize / 2;
-    const toward = Math.atan2(size.cy - s.y, size.cx - s.x);
-    const inside = (p: Pos) => p.x >= pad && p.x <= size.w - pad && p.y >= pad && p.y <= size.h - pad;
-    const near = (p: Pos, q: Pos, room: number) => Math.hypot(p.x - q.x, p.y - q.y) < room;
-    const candidates: (Pos & { cost: number })[] = [];
-    for (let r = BTN / 2 + spotR + GAP; r <= 320; r += 6)
-      for (let k = 0; k < 48; k++) {
-        const a = (k / 48) * Math.PI * 2;
-        const off = Math.abs(Math.atan2(Math.sin(a - toward), Math.cos(a - toward)));
-        const p = { x: s.x + Math.cos(a) * r, y: s.y + Math.sin(a) * r, cost: r + off * 30 };
-        if (inside(p)) candidates.push(p);
-      }
-    candidates.sort((a, b) => a.cost - b.cost);
-    const out: Pos[] = [];
-    for (const strict of [true, false]) {
-      for (const p of candidates) {
-        if (out.length >= count) break;
-        if (out.some((q) => near(p, q, BTN + GAP))) continue;
-        if (strict && spots.some((o, j) => j !== i && near(p, o, BTN / 2 + spotR + GAP))) continue;
-        out.push({ x: p.x, y: p.y });
-      }
-      if (out.length >= count) break;
-    }
-    // read round the spot in one direction, so the order of the towers stays the same
-    const angle = (p: Pos) => (Math.atan2(p.y - s.y, p.x - s.x) - toward + Math.PI * 3) % (Math.PI * 2);
-    return out.sort((a, b) => angle(a) - angle(b));
-  }
+  // ------------------------------------------------------------------ the tray of choices for the open spot
   /** a copy of the tower on a spot as it is now: the world changes in place, so a fresh copy is what tells the screen */
   const look = (i: number, _levels: string) => {
     const t = towerAt(world, i);
@@ -232,40 +226,44 @@
   const chosenTower = $derived(selected !== null ? look(selected, hud.levels) : undefined);
   // never bigger than the gap between two spots, so on a phone each spot still owns its own 44px
   const spotSize = $derived(Math.max(44, Math.min(size.tile * 0.95, size.tile * SPOT_SPACING - 1)));
-  const labelTop = $derived(size.top >= 52 ? size.top - 46 : size.top + 10);
-  /** the call's own size, once it is on screen: a long one is two lines on a phone */
-  let toastH = $state(0), toastW = $state(0);
-  // under the board when there is room, lifted to stay whole inside the stage when it is tall; with no
-  // room under the board, over its bottom edge
+  /** the call's own height, once it is on screen: a long one is two lines on a phone */
+  let toastH = $state(0);
+  /** the height of the tray's top line, while it is open */
+  let headH = $state(0);
+  // the call goes under the board when there is room, lifted to stay whole inside the stage when it is tall,
+  // and over the board's bottom edge when there is none. an open tray under the board lends it its top line
   const toastTop = $derived.by(() => {
     const h = toastH || 36;
-    return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
+    const lent = selected !== null && size.tray !== null;
+    const end = lent ? size.tray! + headH : size.h - 4;
+    const fits = lent ? end - size.bottom >= h : size.h - size.bottom >= 52;
+    return fits ? Math.min(size.bottom + 10, end - h) : size.bottom - h - 10;
   });
-  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
-  /** the label's own size, once it is on screen */
-  let ringLabel = $state({ w: 0, h: 0 });
-  // the usual places for the label over the ring, in the middle: above the board, under it, its top or bottom edge
-  const ringLabelUsual = $derived.by(() => {
-    const h = ringLabel.h || 26;
-    const under = size.h - size.bottom >= h + 20 ? size.bottom + 10 : size.bottom - h - 10;
-    return [labelTop, under, size.top + 10, size.bottom - h - 10].map((top) => ({ x: size.w / 2, top }));
+  /** the call is on the tray's top line, so that line waits */
+  const callOverHead = $derived(!!toast && selected !== null && size.tray !== null && toastTop + (toastH || 36) > size.tray);
+  // the hint goes above the board, or under it, or over its top edge, wherever there is room first
+  const hintTop = $derived(size.top >= 52 ? size.top - 46 : size.h - size.bottom >= 52 ? size.bottom + 10 : size.top + 10);
+  /** the tray's top line: the answer to the last tap, else what is open */
+  const trayHead = $derived.by(() => {
+    if (refused === "top") return "this is the top level!";
+    if (refused !== null && refused > hud.coins) return needMore(refused - hud.coins);
+    if (!chosenTower) return "pick a tower";
+    const name = skin.names.towers[chosenTower.kind];
+    return selling ? `sell the ${name} for ${refundOf(chosenTower)} coins?` : `${name} · level ${chosenTower.level + 1}`;
   });
-  // and the rest of the stage, nearest the tapped spot first
-  const ringLabelRest = $derived.by(() => {
-    const at = selected !== null ? spots[selected] : undefined;
-    return at ? anywhere(size, at, ringLabel.w || 200, ringLabel.h || 26) : [];
+
+  // where the tray and the start and 2x buttons take turns in one place, a tap meant for the one that was
+  // there must not land on the one that is there now: for a moment after they swap, neither takes a tap
+  const SETTLE = 400;
+  let swappedAt = 0;
+  const open = $derived(selected !== null);
+  $effect(() => {
+    void open;
+    swappedAt = performance.now();
   });
-  // the label never hides a ring button, and hides nothing else where there is room (see placeLabel)
-  const ringLabelAt = $derived.by(() => {
-    if (selected === null) return { x: size.w / 2, top: labelTop };
-    const tw = toastW || size.w;
-    return placeLabel({
-      w: ringLabel.w || 200, h: ringLabel.h || 26, usual: ringLabelUsual, rest: ringLabelRest,
-      buttons: ring.map((p) => around(p, BTN / 2)),
-      call: toast ? { l: size.w / 2 - tw / 2, t: toastTop, r: size.w / 2 + tw / 2, b: toastTop + (toastH || 36) } : null,
-      spots, built: spots.map((_, i) => !!look(i, hud.levels)), selected, spotSize,
-    });
-  });
+  function tooSoon(e: MouseEvent) {
+    if (size.short && performance.now() - swappedAt < SETTLE) e.stopPropagation();
+  }
   const hint = $derived(
     hud.wave === 0 && selected === null
       ? hud.towers === 0 ? "tap a + to build a tower" : "tap start when you are ready"
@@ -274,7 +272,7 @@
   const coin = `<svg class="coin-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg>`;
 </script>
 
-<div class="play" data-phase={hud.phase}>
+<div class="play" class:short={size.short} data-phase={hud.phase}>
   <div class="hud">
     <button id="pause" class="iconbtn secondary" aria-label="pause" onclick={onPause}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.pause} /></svg><span class="wide-only" aria-hidden="true">pause</span>
@@ -306,39 +304,45 @@
       ></button>
     {/each}
 
-    {#if selected !== null && spots[selected]}
-      {#if chosenTower}
-        {@const t = chosenTower}
-        {@const cost = upgradeCost(t)}
-        {@const [upAt, sellAt] = ring}
-        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:left={`${ringLabelAt.x}px`} style:top={`${ringLabelAt.top}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
-        <button id="upgrade" class="ring-btn" style:left={`${upAt.x}px`} style:top={`${upAt.y}px`} disabled={cost === null || hud.coins < cost}
-          aria-label={cost === null ? "top level" : `make it better, ${cost} coins`} onclick={better}>
-          <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[t.kind], Math.min(MAX_LEVEL, t.level + 1))} /></span>
-          <span class="price">{#if cost === null}top{:else}{@html coin}{cost}{/if}</span>
-        </button>
-        <button id="sell" class="ring-btn sell" class:sure={selling} style:left={`${sellAt.x}px`} style:top={`${sellAt.y}px`}
-          aria-label={selling ? `yes, sell it for ${refundOf(t)} coins` : `sell it for ${refundOf(t)} coins`} onclick={letGo}>
-          <span class="word">{selling ? "yes, sell" : "sell"}</span>
-          <span class="price">{@html coin}{refundOf(t)}</span>
-        </button>
-      {:else}
-        {@const at = ring}
-        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:left={`${ringLabelAt.x}px`} style:top={`${ringLabelAt.top}px`}>pick a tower</span>
-        {#each TOWER_KINDS as kind, k (kind)}
-          <button class="ring-btn" id={`build-${kind}`} data-kind={kind} style:left={`${at[k].x}px`} style:top={`${at[k].y}px`}
-            disabled={hud.coins < TOWERS[kind].cost} aria-label={`${skin.names.towers[kind]}, ${TOWERS[kind].cost} coins`} onclick={() => place(kind)}>
-            <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[kind])} /></span>
-            <span class="price">{@html coin}{TOWERS[kind].cost}</span>
-          </button>
-        {/each}
-      {/if}
-    {/if}
-    {#if hint}<span class="hint" style:top={`${labelTop}px`}>{hint}</span>{/if}
-    {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} bind:offsetWidth={toastW} style:top={`${toastTop}px`}>{toast}</span>{/if}
+    {#if hint}<span class="hint" style:top={`${hintTop}px`}>{hint}</span>{/if}
+    {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} style:top={`${toastTop}px`}>{toast}</span>{/if}
   </div>
 
-  <div class="controls">
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="tray" class:open={selected !== null} bind:this={tray} onclickcapture={tooSoon} onclick={trayTap}>
+    {#if selected !== null}
+      <p class="tray-head" id="tray-head" aria-live="polite" class:waits={callOverHead} bind:offsetHeight={headH}>{trayHead}</p>
+      <div class="choices" role="group" aria-labelledby="tray-head">
+        {#if chosenTower}
+          {@const t = chosenTower}
+          {@const cost = upgradeCost(t)}
+          <button id="upgrade" class="choice" aria-disabled={cost === null || hud.coins < cost}
+            aria-label={cost === null ? "top level" : `make it better, ${cost} coins`} onclick={better}>
+            <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[t.kind], Math.min(MAX_LEVEL, t.level + 1))} /></span>
+            <span class="word">{cost === null ? "top level" : "make it better"}</span>
+            {#if cost !== null}<span class="price">{@html coin}{cost}</span>{/if}
+          </button>
+          <button id="sell" class="choice" class:sure={selling}
+            aria-label={selling ? `yes, sell it for ${refundOf(t)} coins` : `sell it for ${refundOf(t)} coins`} onclick={letGo}>
+            <span class="word">{selling ? "yes, sell" : "sell"}</span>
+            <span class="price">+{@html coin}{refundOf(t)}</span>
+          </button>
+        {:else}
+          {#each TOWER_KINDS as kind (kind)}
+            <button class="choice" id={`build-${kind}`} aria-disabled={hud.coins < TOWERS[kind].cost}
+              aria-label={`${skin.names.towers[kind]}, ${TOWERS[kind].cost} coins`} onclick={() => place(kind)}>
+              <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[kind])} /></span>
+              <span class="word">{skin.names.towers[kind]}</span>
+              <span class="price">{@html coin}{TOWERS[kind].cost}</span>
+            </button>
+          {/each}
+        {/if}
+      </div>
+    {/if}
+  </div>
+
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="controls" bind:this={controls} onclickcapture={tooSoon}>
     <button id="go" class="primary go" disabled={!hud.canStart} onclick={go}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.play} /></svg>start wave
     </button>
