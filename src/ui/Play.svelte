@@ -232,28 +232,55 @@
   // never bigger than the gap between two spots, so on a phone each spot still owns its own 44px
   const spotSize = $derived(Math.max(44, Math.min(size.tile * 0.95, size.tile * SPOT_SPACING - 1)));
   const labelTop = $derived(size.top >= 52 ? size.top - 46 : size.top + 10);
-  /** the call's own height, once it is on screen: a long one is two lines on a phone */
-  let toastH = $state(0);
+  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
+  type Box = { l: number; t: number; r: number; b: number };
+  const around = (p: Pos, half: number): Box => ({ l: p.x - half, t: p.y - half, r: p.x + half, b: p.y + half });
+  /** the call's own size, once it is on screen: a long one is two lines on a phone */
+  let toastH = $state(0), toastW = $state(0);
   // under the board when there is room, lifted to stay whole inside the stage when it is tall; with no
   // room under the board, over its bottom edge
   const toastTop = $derived.by(() => {
     const h = toastH || 36;
     return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
   });
-  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
   /** the label's own size, once it is on screen */
   let ringLabel = $state({ w: 0, h: 0 });
-  // the label over the ring never hides a tower or its price: above the board, else under it, else on
-  // the board's top or bottom edge, whichever no ring button is under. a call that is up (both sit in the
-  // middle) takes its own rows, so the label never lands on it either
-  const ringLabelTop = $derived.by(() => {
-    const w = ringLabel.w || 200, h = ringLabel.h || 26;
-    const callTop = toast ? toastTop - 4 : Infinity, callBottom = toast ? toastTop + (toastH || 36) + 4 : -Infinity;
-    const clear = (top: number) =>
-      !ring.some((p) => Math.abs(p.x - size.w / 2) < w / 2 + BTN / 2 && Math.abs(p.y - (top + h / 2)) < h / 2 + BTN / 2) &&
-      (top + h <= callTop || top >= callBottom);
+  /**
+   * every place the label over the ring can go, by its middle and top, best first: the usual places in the
+   * middle (above the board, under it, its top or bottom edge), then anywhere in the stage, nearest the
+   * chosen spot first. none of them is cut off by the edge of the stage
+   */
+  const ringLabelPlaces = $derived.by(() => {
+    const at = selected !== null ? spots[selected] : undefined;
+    if (!at) return [];
+    const w = ringLabel.w || 200, h = ringLabel.h || 26, m = 4;
     const under = size.h - size.bottom >= h + 20 ? size.bottom + 10 : size.bottom - h - 10;
-    return [labelTop, under, size.top + 10, size.bottom - h - 10].find(clear) ?? labelTop;
+    const usual = [labelTop, under, size.top + 10, size.bottom - h - 10].map((top) => ({ x: size.w / 2, top }));
+    const anywhere: { x: number; top: number; far: number }[] = [];
+    const left = w / 2 + m, right = Math.max(left, size.w - w / 2 - m);
+    for (let top = m; top <= size.h - h - m; top += 8)
+      for (let x = left; x <= right; x += 8) anywhere.push({ x, top, far: Math.hypot(x - at.x, top + h / 2 - at.y) });
+    anywhere.sort((a, b) => a.far - b.far);
+    return [...usual, ...anywhere];
+  });
+  // the label over the ring never hides a tower picture or price on the ring. it goes to the first place
+  // that hides nothing: no ring button, no call that is up, no tower on the board. when there is no such
+  // place it hides as few towers as it can, then the call, and never anything on the ring
+  const ringLabelAt = $derived.by(() => {
+    const w = ringLabel.w || 200, h = ringLabel.h || 26, m = 4;
+    const hits = (p: { x: number; top: number }, o: Box) => p.x - w / 2 - m < o.r && p.x + w / 2 + m > o.l && p.top - m < o.b && p.top + h + m > o.t;
+    const buttons = ring.map((p) => around(p, BTN / 2));
+    const tw = toastW || size.w;
+    const calls: Box[] = toast ? [{ l: size.w / 2 - tw / 2, t: toastTop, r: size.w / 2 + tw / 2, b: toastTop + (toastH || 36) }] : [];
+    const towers = spots.filter((_, i) => i === selected || look(i, hud.levels)).map((p) => around(p, spotSize / 2));
+    const keepsClear = (...of: Box[][]) => (p: { x: number; top: number }) => !of.some((boxes) => boxes.some((o) => hits(p, o)));
+    let best: { x: number; top: number } | undefined, fewest = Infinity;
+    for (const p of ringLabelPlaces.filter(keepsClear(buttons, calls))) {
+      const n = towers.filter((o) => hits(p, o)).length;
+      if (n < fewest) [best, fewest] = [p, n];
+      if (!n) break;
+    }
+    return best ?? ringLabelPlaces.find(keepsClear(buttons)) ?? { x: size.w / 2, top: labelTop };
   });
   const hint = $derived(
     hud.wave === 0 && selected === null
@@ -300,7 +327,7 @@
         {@const t = chosenTower}
         {@const cost = upgradeCost(t)}
         {@const [upAt, sellAt] = ring}
-        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:top={`${ringLabelTop}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
+        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:left={`${ringLabelAt.x}px`} style:top={`${ringLabelAt.top}px`}>{selling ? `sell the ${skin.names.towers[t.kind]} for ${refundOf(t)} coins?` : `${skin.names.towers[t.kind]} · level ${t.level + 1}`}</span>
         <button id="upgrade" class="ring-btn" style:left={`${upAt.x}px`} style:top={`${upAt.y}px`} disabled={cost === null || hud.coins < cost}
           aria-label={cost === null ? "top level" : `make it better, ${cost} coins`} onclick={better}>
           <span class="icon"><Art paint={(c) => paintIcon(c, skin.towers[t.kind], Math.min(MAX_LEVEL, t.level + 1))} /></span>
@@ -313,7 +340,7 @@
         </button>
       {:else}
         {@const at = ring}
-        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:top={`${ringLabelTop}px`}>pick a tower</span>
+        <span class="ring-label" bind:offsetWidth={ringLabel.w} bind:offsetHeight={ringLabel.h} style:left={`${ringLabelAt.x}px`} style:top={`${ringLabelAt.top}px`}>pick a tower</span>
         {#each TOWER_KINDS as kind, k (kind)}
           <button class="ring-btn" id={`build-${kind}`} data-kind={kind} style:left={`${at[k].x}px`} style:top={`${at[k].y}px`}
             disabled={hud.coins < TOWERS[kind].cost} aria-label={`${skin.names.towers[kind]}, ${TOWERS[kind].cost} coins`} onclick={() => place(kind)}>
@@ -324,7 +351,7 @@
       {/if}
     {/if}
     {#if hint}<span class="hint" style:top={`${labelTop}px`}>{hint}</span>{/if}
-    {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} style:top={`${toastTop}px`}>{toast}</span>{/if}
+    {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} bind:offsetWidth={toastW} style:top={`${toastTop}px`}>{toast}</span>{/if}
   </div>
 
   <div class="controls">
