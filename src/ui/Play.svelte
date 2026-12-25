@@ -238,10 +238,20 @@
   /** the call's own size, once it is on screen: a long one is two lines on a phone */
   let toastH = $state(0), toastW = $state(0);
   // under the board when there is room, lifted to stay whole inside the stage when it is tall; with no
-  // room under the board, over its bottom edge
+  // room under the board, over its bottom edge. an open ring never sits over it: the call goes to the
+  // first of its other places (above the board, the board's top or bottom edge, else the nearest row
+  // in the stage) that the ring leaves clear
   const toastTop = $derived.by(() => {
-    const h = toastH || 36;
-    return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
+    const h = toastH || 36, w = toastW || size.w;
+    const usual = size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
+    if (!ring.length) return usual;
+    const buttons = ring.map((p) => around(p, BTN / 2));
+    const clear = (top: number) => !buttons.some((o) => size.w / 2 - w / 2 < o.r && size.w / 2 + w / 2 > o.l && top < o.b && top + h > o.t);
+    const above = size.top >= h + 20 ? size.top - h - 10 : size.top + 10;
+    const rows: number[] = [];
+    for (let top = 4; top <= size.h - h - 4; top += 4) rows.push(top);
+    rows.sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual));
+    return [usual, above, size.top + 10, size.bottom - h - 10, ...rows].find(clear) ?? usual;
   });
   /** the label's own size, once it is on screen */
   let ringLabel = $state({ w: 0, h: 0 });
