@@ -54,8 +54,8 @@ artifact. plain svelte, no sveltekit.
   steps per step of time. each wave takes more shooing than the last by the map's own ramp.
 - a tapped spot stays lit, and its choices show in a tray off the board: under it upright, in the side
   panel sideways. the tray has the same place, size and order for every spot, and its room is kept free
-  whether it is open or not, so nothing else moves. in a browser window too short for that it takes the
-  start and 2x row while it is open, and for 0.4s after they swap neither takes a tap.
+  whether it is open or not, so nothing else moves. where a phone's browser bars leave too little room for
+  that, it takes the start and 2x row while it is open, and for 0.4s after they swap neither takes a tap.
 - a choice that costs too much still takes a tap, and answers with how many more coins it needs.
 - the tune plays only while a game is on screen and running. a tap on the menu, about or how to play
   makes no sound.

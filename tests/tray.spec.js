@@ -7,6 +7,7 @@ import { build, createWorld } from "../src/engine/sim.ts";
 
 const SCREENS = {
   ...SIZES,
+  "ipad in a browser": { width: 810, height: 1010 },
   "smallest phone": PHONES["smallest phone"],
   "tiny phone": { width: 320, height: 568 },
   ...SIDEWAYS,

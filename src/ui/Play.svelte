@@ -183,9 +183,10 @@
     // upright, the tray goes under the board, inside the stage. held sideways it is in the side panel
     const upright = matchMedia("(orientation: portrait)").matches;
     const tall = upright ? tray.offsetHeight : 0;
-    const bare = layoutFor(r.width, r.height);
-    // on a very short screen there is no room for it there, so it borrows the start and 2x row while it is open
-    const short = upright && r.height - bare.size < tall + PAD;
+    // with too little room there the board gets smaller, but not so small that a finger can't tell two spots
+    // apart: on a screen that short the tray borrows the start and 2x row while it is open
+    const kept = layoutFor(r.width, r.height, PAD, tall);
+    const short = upright && kept.size < layoutFor(r.width, r.height).size && kept.tile * 0.95 < 44;
     scene.resize(r.width, r.height, Math.min(3, devicePixelRatio || 1), short ? Math.max(0, tall - controls.offsetHeight) : tall);
     const L = scene.layout;
     size = {
