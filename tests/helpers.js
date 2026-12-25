@@ -24,6 +24,8 @@ export const PHONES = {
   "small phone": { width: 375, height: 667 },
   "smallest phone": { width: 360, height: 640 },
 };
+/** a phone on its side: the board fills the height, so there is no room above or under it */
+export const SIDEWAYS = { "phone landscape": { width: 844, height: 390 } };
 
 /** what the page is really holding */
 export const state = (page) => page.evaluate(() => window.__game.state());
