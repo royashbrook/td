@@ -1,8 +1,8 @@
 import { test, expect } from "./fixtures.js";
-import { KEY, PHONES, SIZES, allOpen, almostLost, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
+import { KEY, PHONES, SIDEWAYS, SIZES, allOpen, almostLost, buildAt, offScreen, openMap, overflow, run, seed, settled, smallTargets, stepsIn } from "./helpers.js";
 import { MAPS } from "../src/content/maps.ts";
 import { saveWorld } from "../src/engine/save.ts";
-import { build, createWorld } from "../src/engine/sim.ts";
+import { build, createWorld, tracksOf } from "../src/engine/sim.ts";
 
 /** the game in progress on a map, with some of the world set by hand */
 const saved = (map, over) => saveWorld(Object.assign(createWorld(map, 9), over));
@@ -159,18 +159,28 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES })) {
   });
 }
 
-for (const [name, viewport] of Object.entries(PHONES))
+// the phones, and the ipad and a phone on their sides, where the board leaves no room above or under it
+const ringFirst = [
+  ...Object.entries(PHONES).map(([name, viewport]) => [name, viewport, "first-steps", [0, 1, 2]]),
+  ["ipad landscape", SIZES["ipad landscape"], "long-bend", [1, 2]],
+  ["phone landscape", SIDEWAYS["phone landscape"], "zigzag", [1, 2]],
+];
+for (const [name, viewport, mapId, [first, ...more]] of ringFirst)
   test.describe(name, () => {
     test.use({ viewport });
-    test("the label over an open ring and the call at the end of a wave never cover each other", async ({ page }) => {
+    test(`the label over an open ring and the call at the end of a wave never cover each other, ${mapId}`, async ({ page }) => {
       // a critter a step or so from home, so the ring is open first and the wave ends under it
-      const w = JSON.parse(almostLost(0, 10));
+      const i = MAPS.findIndex((m) => m.id === mapId);
+      const w = JSON.parse(almostLost(i, MAPS[i].snacks));
       w.critters[0].d -= 1.5;
       await seed(page, { [KEY.run]: JSON.stringify(w) }, { skin: "sweets" });
       await page.goto("/");
       await page.locator("#play").click();
       const found = [];
       const look = async (when) => {
+        // a label that is not there covers nothing, so first it has to be there, whole, in plain sight
+        await expect(page.locator(".ring-label"), `${when}: the label is on screen`).toBeVisible();
+        expect(await offScreen(page, ".ring-label"), `${when}: the label is all on screen`).toEqual([]);
         const clash = await page.evaluate(() => {
           const a = document.querySelector(".ring-label")?.getBoundingClientRect(), b = document.querySelector(".toast")?.getBoundingClientRect();
           return !!a && !!b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
@@ -178,12 +188,12 @@ for (const [name, viewport] of Object.entries(PHONES))
         if (clash) found.push(`${when}: the label and the call overlap`);
         for (const c of await coveredRing(page)) found.push(`${when}: ${c}`);
       };
-      await page.locator('[data-spot="0"]').click();
+      await page.locator(`[data-spot="${first}"]`).click();
       await expect(page.locator(".toast")).toContainText("got nibbled");
       await settled(page);
-      await look("spot 0, open as the wave ended");
+      await look(`spot ${first}, open as the wave ended`);
       // and rings opened while the call is up
-      for (const spot of [1, 2]) {
+      for (const spot of more) {
         await page.locator(`[data-spot="${spot}"]`).click();
         await expect(page.locator(".ring-btn")).toHaveCount(4);
         await settled(page);
@@ -191,6 +201,122 @@ for (const [name, viewport] of Object.entries(PHONES))
         await look(`spot ${spot}, opened under the call`);
       }
       expect(found).toEqual([]);
+    });
+  });
+
+/** the call at the end of a wave held up for as long as a test needs it: only the game's call timer is stretched */
+const holdCalls = (page) =>
+  page.addInitScript(() => {
+    const later = window.setTimeout;
+    window.setTimeout = (fn, ms, ...rest) => later(fn, ms >= 1800 && ms <= 6000 ? 1e9 : ms, ...rest);
+  });
+/** a critter on the doorstep in wave 1, so the wave ends with a call in a moment */
+const atTheDoor = (map, w) =>
+  Object.assign(w, {
+    wave: 1, phase: "wave", nextId: w.nextId + 1,
+    critters: [{ id: w.nextId, kind: "normal", path: 0, d: tracksOf(map)[0].length - 0.05, off: 0, hp: 12, max: 12, slowUntil: 0, slowBy: 1 }],
+  });
+
+/**
+ * every spot on the board opened in turn, and the ring's label measured against the ring's buttons, a call
+ * that is up, the towers on the board and the edge of the stage. with `sell`, the sell question as well
+ */
+const sweepLabels = (page, sell) =>
+  page.evaluate(async (sell) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const box = (el) => el.getBoundingClientRect();
+    const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    // the label settles once it knows its own size: wait for two frames in a row with it in one place
+    const still = async () => {
+      let last = "";
+      for (let i = 0; i < 30; i++) {
+        await frame();
+        const now = JSON.stringify(box(document.querySelector(".ring-label")));
+        if (i > 1 && now === last) return;
+        last = now;
+      }
+    };
+    const out = [];
+    const look = (spot, what) => {
+      const label = document.querySelector(".ring-label"), L = box(label), stage = box(document.querySelector(".stage"));
+      const call = document.querySelector(".toast");
+      const at = `spot ${spot} ${what}`;
+      for (const btn of document.querySelectorAll(".ring-btn")) {
+        if (overlap(L, box(btn.querySelector(".price")))) out.push(["the label on a ring price", `${at}: "${label.textContent}" over ${btn.id}`]);
+        const picture = btn.querySelector("canvas");
+        if (picture && overlap(L, box(picture))) out.push(["the label on a ring picture", `${at}: "${label.textContent}" over ${btn.id}`]);
+      }
+      if (call && overlap(L, box(call))) out.push(["the label on the call", `${at}: "${label.textContent}" over "${call.textContent}"`]);
+      // an empty spot under the label is only counted: it still takes a tap, and its + shows round the label
+      for (const s of document.querySelectorAll('.spot[data-tower=""][aria-expanded="false"]'))
+        if (overlap(L, box(s))) out.push(["the label on an empty spot", `${at}: "${label.textContent}" over spot ${s.dataset.spot}`]);
+      const towers = [...document.querySelectorAll('.spot:not([data-tower=""])')];
+      const under = towers.filter((t) => overlap(L, box(t)));
+      if (under.length) {
+        // is there a place in the stage, 4px clear of every ring button, the call and every tower, that the label would fit?
+        const keep = [...document.querySelectorAll(".ring-btn"), ...(call ? [call] : []), ...towers].map(box);
+        let room = false;
+        for (let y = stage.top + 4; !room && y + L.height <= stage.bottom - 4; y += 8)
+          for (let x = stage.left + 4; !room && x + L.width <= stage.right - 4; x += 8)
+            room = !keep.some((o) => x - 4 < o.right && x + L.width + 4 > o.left && y - 4 < o.bottom && y + L.height + 4 > o.top);
+        for (const t of under)
+          out.push([room ? "the label on a tower, with room elsewhere" : "the label on a tower, no room elsewhere", `${at}: "${label.textContent}" over the tower on spot ${t.dataset.spot}`]);
+      }
+      if (L.left < stage.left || L.top < stage.top || L.right > stage.right || L.bottom > stage.bottom) out.push(["the label cut off", `${at}: "${label.textContent}"`]);
+    };
+    for (const spot of document.querySelectorAll(".spot")) {
+      spot.click();
+      await still();
+      look(spot.dataset.spot, "ring");
+      if (sell) {
+        document.querySelector("#sell").click();
+        await still();
+        look(spot.dataset.spot, "sell question");
+      }
+      spot.click();
+      await frame();
+    }
+    return out;
+  }, sell);
+
+// the label over the ring never hides a tower picture or price on the ring, on any map, at any size, with
+// or without a call up; and where there is room for it, it hides no call and no tower on the board either
+for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES, ...SIDEWAYS }))
+  test.describe(name, () => {
+    test.use({ viewport });
+    test("the label over the ring keeps clear of the ring, the call and the towers, round every spot on every map", async ({ context }) => {
+      test.setTimeout(600000);
+      const found = [];
+      for (const map of MAPS) {
+        const empty = () => Object.assign(createWorld(map, 9), { coins: 60 });
+        const full = () => {
+          const w = Object.assign(createWorld(map, 9), { coins: 99999 });
+          map.spots.forEach((_, i) => build(w, map, i, "splash"));
+          return Object.assign(w, { coins: 60 });
+        };
+        for (const [what, w, call] of [
+          ["build rings", empty(), false],
+          ["build rings with a call up", atTheDoor(map, empty()), true],
+          ["upgrade rings", full(), false],
+          ["upgrade rings with a call up", atTheDoor(map, full()), true],
+        ]) {
+          for (const old of context.pages()) await old.close();
+          const page = await context.newPage();
+          await holdCalls(page);
+          await seed(page, { [KEY.run]: saveWorld(w) }, { skin: "sweets" });
+          await page.goto("/");
+          await page.locator("#play").click();
+          await expect(page.locator(".play")).toBeVisible();
+          if (call) await expect(page.locator(".toast")).toBeVisible();
+          await settled(page);
+          for (const [kind, where] of await sweepLabels(page, w.towers.length > 0)) found.push({ kind, where: `${map.id} ${what} ${where}` });
+        }
+      }
+      const count = (kind) => found.filter((f) => f.kind === kind).length;
+      const kinds = [...new Set(found.map((f) => f.kind))];
+      console.log(`${name}: ${kinds.map((k) => `${k} ${count(k)}`).join(", ") || "nothing covered"}`);
+      const allowed = ["the label on a tower, no room elsewhere", "the label on an empty spot"];
+      expect(found.filter((f) => !allowed.includes(f.kind)).map((f) => `${f.kind}, ${f.where}`)).toEqual([]);
     });
   });
 
