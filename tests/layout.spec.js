@@ -163,7 +163,7 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES })) {
 const ringFirst = [
   ...Object.entries(PHONES).map(([name, viewport]) => [name, viewport, "first-steps", [0, 1, 2]]),
   ["ipad landscape", SIZES["ipad landscape"], "long-bend", [1, 2]],
-  ["phone landscape", SIDEWAYS["phone landscape"], "zigzag", [1, 4]],
+  ["phone landscape", SIDEWAYS["phone landscape"], "zigzag", [1, 2]],
 ];
 for (const [name, viewport, mapId, [first, ...more]] of ringFirst)
   test.describe(name, () => {
@@ -178,6 +178,9 @@ for (const [name, viewport, mapId, [first, ...more]] of ringFirst)
       await page.locator("#play").click();
       const found = [];
       const look = async (when) => {
+        // a label that is not there covers nothing, so first it has to be there, whole, in plain sight
+        await expect(page.locator(".ring-label"), `${when}: the label is on screen`).toBeVisible();
+        expect(await offScreen(page, ".ring-label"), `${when}: the label is all on screen`).toEqual([]);
         const clash = await page.evaluate(() => {
           const a = document.querySelector(".ring-label")?.getBoundingClientRect(), b = document.querySelector(".toast")?.getBoundingClientRect();
           return !!a && !!b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
@@ -242,16 +245,6 @@ const sweepLabels = (page, sell) =>
         if (overlap(L, box(btn.querySelector(".price")))) out.push(["the label on a ring price", `${at}: "${label.textContent}" over ${btn.id}`]);
         const picture = btn.querySelector("canvas");
         if (picture && overlap(L, box(picture))) out.push(["the label on a ring picture", `${at}: "${label.textContent}" over ${btn.id}`]);
-      }
-      const over = call ? [...document.querySelectorAll(".ring-btn")].filter((btn) => overlap(box(btn), box(call))) : [];
-      if (over.length) {
-        // is there a row in the stage, where the call sits in the middle, that no ring button is on?
-        const C = box(call), buttons = [...document.querySelectorAll(".ring-btn")].map(box);
-        let room = false;
-        for (let y = stage.top + 4; !room && y + C.height <= stage.bottom - 4; y += 4)
-          room = !buttons.some((o) => C.left < o.right && C.right > o.left && y < o.bottom && y + C.height > o.top);
-        for (const btn of over)
-          out.push([room ? "a ring button on the call, with room elsewhere" : "a ring button on the call, no room elsewhere", `${at}: ${btn.id} over "${call.textContent}"`]);
       }
       if (call && overlap(L, box(call))) out.push(["the label on the call", `${at}: "${label.textContent}" over "${call.textContent}"`]);
       // an empty spot under the label is only counted: it still takes a tap, and its + shows round the label
@@ -322,8 +315,112 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES, ...SIDEWAYS
       const count = (kind) => found.filter((f) => f.kind === kind).length;
       const kinds = [...new Set(found.map((f) => f.kind))];
       console.log(`${name}: ${kinds.map((k) => `${k} ${count(k)}`).join(", ") || "nothing covered"}`);
-      const allowed = ["a ring button on the call, no room elsewhere", "the label on a tower, no room elsewhere", "the label on an empty spot"];
+      const allowed = ["the label on a tower, no room elsewhere", "the label on an empty spot"];
       expect(found.filter((f) => !allowed.includes(f.kind)).map((f) => `${f.kind}, ${f.where}`)).toEqual([]);
+    });
+  });
+
+/**
+ * where the label over the ring has always sat with no call up, on an upright phone or ipad (sweets skin,
+ * the same games as the sweep): its top in the stage, one letter per opening (a ring, then for a tower its
+ * sell question), and always in the middle across. at these sizes, with no call, that place never had a
+ * ring button, a tower or an empty spot under it, so the label has no reason to move: the test checks both
+ */
+const KEPT = {
+  "ipad portrait": { tops: [53.1, 905.1], seq: {
+    "first-steps": ["aaaaaaaa", "aaaaaaaaaaaaaaaa"], "long-bend": ["abaaaaaaa", "aaaaaaaaaaaaaaaaaa"],
+    zigzag: ["aaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaa"], "snail-shell": ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "two-roads": ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"], meeting: ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "criss-cross": ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"], "big-day": ["aaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaa"] } },
+  "phone portrait": { tops: [100.1, 522.1], seq: {
+    "first-steps": ["bbbaaaaa", "bbaaaaaaaaaaaaaa"], "long-bend": ["bbbaaaaaa", "bbaaaaaaaaaaaaaaaa"],
+    zigzag: ["bbabaaaaaaa", "bbbbaaaaaaaaaaaaaaaaaa"], "snail-shell": ["babaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "two-roads": ["bbbaaaaaaaaa", "bbaaaaaaaaaaaaaaaaaaaaaa"], meeting: ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "criss-cross": ["bbbbbaaaaaaa", "bbbbaaaaaaaaaaaaaaaaaaaa"], "big-day": ["bbbbaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaa"] } },
+  "small phone": { tops: [19.1, 426.1], seq: {
+    "first-steps": ["bbbaaaaa", "bbaaaaaaaaaaaaaa"], "long-bend": ["aaaaaaaaa", "aaaaaaaaaaaaaaaaaa"],
+    zigzag: ["bbabaaaaaaa", "bbbbaaaaaaaaaaaaaaaaaa"], "snail-shell": ["babaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "two-roads": ["bbbaaaaaaaaa", "bbaaaaaaaaaaaaaaaaaaaaaa"], meeting: ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "criss-cross": ["bbbbbbaaaaaa", "bbbbbbbbaaaaaaaaaaaaaaaa"], "big-day": ["bbbbabaabaaaa", "bbbbbbbbaaaaaaaaaaaaaaaaaa"] } },
+  "smallest phone": { tops: [13.1, 405.1], seq: {
+    "first-steps": ["bbbaaaaa", "bbaaaaaaaaaaaaaa"], "long-bend": ["aaaaaaaaa", "aaaaaaaaaaaaaaaaaa"],
+    zigzag: ["bbaaaaaaaaa", "bbbbaaaaaaaaaaaaaaaaaa"], "snail-shell": ["baaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "two-roads": ["bbaaaaaaaaaa", "bbaaaaaaaaaaaaaaaaaaaaaa"], meeting: ["aaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+    "criss-cross": ["bbbbababaaaa", "bbbbbbbbaaaaaaaaaaaaaaaa"], "big-day": ["bbbbbbaaaaaaa", "bbbbbbbbaaaaaaaaaaaaaaaaaa"] } },
+};
+// a few rings sit within a pixel of a place, and webkit's text is a hair narrower or wider, so it has
+// always picked the other place for these
+const WEBKIT = {
+  "phone portrait": { "zigzag build 3": "a", "snail-shell build 1": "b" },
+  "small phone": Object.fromEntries([4, 5, 6, 7].map((i) => [`criss-cross upgrade ${i}`, "a"]).concat([0, 1, 2, 3, 4, 5, 6, 7].map((i) => [`big-day upgrade ${i}`, "a"]))),
+  "smallest phone": { "criss-cross build 7": "a" },
+};
+for (const [name, { tops, seq }] of Object.entries(KEPT))
+  test.describe(name, () => {
+    test.use({ viewport: { ...SIZES, ...PHONES }[name] });
+    test("with no call up, the label over the ring sits where it always has and covers nothing, round every spot on every map", async ({ context, browserName }) => {
+      test.setTimeout(300000);
+      const moved = [];
+      for (const map of MAPS)
+        for (const [k, full] of [[0, false], [1, true]]) {
+          const w = Object.assign(createWorld(map, 9), { coins: 99999 });
+          if (full) map.spots.forEach((_, i) => build(w, map, i, "splash"));
+          w.coins = 60;
+          for (const old of context.pages()) await old.close();
+          const page = await context.newPage();
+          await seed(page, { [KEY.run]: saveWorld(w) }, { skin: "sweets" });
+          await page.goto("/");
+          await page.locator("#play").click();
+          await expect(page.locator(".play")).toBeVisible();
+          const seen = await page.evaluate(async (full) => {
+            const frame = () => new Promise(requestAnimationFrame);
+            const at = () => {
+              const s = document.querySelector(".stage").getBoundingClientRect(), l = document.querySelector(".ring-label").getBoundingClientRect();
+              return [l.top - s.top, l.left + l.width / 2 - s.left - s.width / 2];
+            };
+            const still = async () => {
+              let last = "";
+              for (let i = 0; i < 30; i++) {
+                await frame();
+                const now = JSON.stringify(at());
+                if (i > 1 && now === last) return;
+                last = now;
+              }
+            };
+            // what the label covers there: any ring button, or any spot, the tapped one too
+            const under = () => {
+              const l = document.querySelector(".ring-label").getBoundingClientRect();
+              return [...document.querySelectorAll(".ring-btn, .spot")].filter((el) => {
+                const o = el.getBoundingClientRect();
+                return l.left < o.right && l.right > o.left && l.top < o.bottom && l.bottom > o.top;
+              }).map((el) => el.id || `spot ${el.dataset.spot}`);
+            };
+            const out = [];
+            for (const spot of document.querySelectorAll(".spot")) {
+              spot.click();
+              await still();
+              out.push([...at(), under()]);
+              if (full) {
+                document.querySelector("#sell").click();
+                await still();
+                out.push([...at(), under()]);
+              }
+              spot.click();
+              await frame();
+            }
+            return out;
+          }, full);
+          const want = seq[map.id][k];
+          expect(seen.length, `${map.id}: openings`).toBe(want.length);
+          seen.forEach(([top, across, covers], i) => {
+            const kind = `${map.id} ${full ? "upgrade" : "build"}`, at = `${kind} opening ${i}`;
+            const letter = (browserName === "webkit" && WEBKIT[name]?.[`${kind} ${i}`]) || want[i];
+            const was = tops["ab".indexOf(letter)];
+            if (Math.abs(top - was) > 1 || Math.abs(across) > 1) moved.push(`${at}: top ${top.toFixed(1)} (was ${was}), ${across.toFixed(1)} off the middle`);
+            if (covers.length) moved.push(`${at}: the label covers ${covers.join(", ")}`);
+          });
+        }
+      expect(moved).toEqual([]);
     });
   });
 

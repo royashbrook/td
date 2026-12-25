@@ -10,6 +10,7 @@
   import { createScene, type Pos, type Scene } from "../view/scene.ts";
   import Art from "./Art.svelte";
   import { ICONS } from "./icons.ts";
+  import { anywhere, around, placeLabel } from "./label.ts";
   import { toastTime, waveDone, waveLabel } from "./words.ts";
 
   let {
@@ -232,68 +233,38 @@
   // never bigger than the gap between two spots, so on a phone each spot still owns its own 44px
   const spotSize = $derived(Math.max(44, Math.min(size.tile * 0.95, size.tile * SPOT_SPACING - 1)));
   const labelTop = $derived(size.top >= 52 ? size.top - 46 : size.top + 10);
-  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
-  type Box = { l: number; t: number; r: number; b: number };
-  const around = (p: Pos, half: number): Box => ({ l: p.x - half, t: p.y - half, r: p.x + half, b: p.y + half });
   /** the call's own size, once it is on screen: a long one is two lines on a phone */
   let toastH = $state(0), toastW = $state(0);
   // under the board when there is room, lifted to stay whole inside the stage when it is tall; with no
-  // room under the board, over its bottom edge. an open ring never sits over it: the call goes to the
-  // first of its other places (above the board, the board's top or bottom edge, else the nearest row
-  // in the stage) that the ring leaves clear
+  // room under the board, over its bottom edge
   const toastTop = $derived.by(() => {
-    const h = toastH || 36, w = toastW || size.w;
-    const usual = size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
-    if (!ring.length) return usual;
-    const buttons = ring.map((p) => around(p, BTN / 2));
-    const clear = (top: number) => !buttons.some((o) => size.w / 2 - w / 2 < o.r && size.w / 2 + w / 2 > o.l && top < o.b && top + h > o.t);
-    const above = size.top >= h + 20 ? size.top - h - 10 : size.top + 10;
-    const rows: number[] = [];
-    for (let top = 4; top <= size.h - h - 4; top += 4) rows.push(top);
-    rows.sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual));
-    return [usual, above, size.top + 10, size.bottom - h - 10, ...rows].find(clear) ?? usual;
+    const h = toastH || 36;
+    return size.h - size.bottom >= 52 ? Math.min(size.bottom + 10, size.h - h - 4) : size.bottom - h - 10;
   });
+  const ring = $derived(selected !== null && spots[selected] ? ringAt(selected, chosenTower ? 2 : TOWER_KINDS.length) : []);
   /** the label's own size, once it is on screen */
   let ringLabel = $state({ w: 0, h: 0 });
-  /**
-   * every place the label over the ring can go, by its middle and top, best first: the usual places in the
-   * middle (above the board, under it, its top or bottom edge), then anywhere in the stage, nearest the
-   * chosen spot first. none of them is cut off by the edge of the stage
-   */
-  const ringLabelPlaces = $derived.by(() => {
-    const at = selected !== null ? spots[selected] : undefined;
-    if (!at) return [];
-    const w = ringLabel.w || 200, h = ringLabel.h || 26, m = 4;
+  // the usual places for the label over the ring, in the middle: above the board, under it, its top or bottom edge
+  const ringLabelUsual = $derived.by(() => {
+    const h = ringLabel.h || 26;
     const under = size.h - size.bottom >= h + 20 ? size.bottom + 10 : size.bottom - h - 10;
-    const usual = [labelTop, under, size.top + 10, size.bottom - h - 10].map((top) => ({ x: size.w / 2, top }));
-    const anywhere: { x: number; top: number; far: number }[] = [];
-    const left = w / 2 + m, right = Math.max(left, size.w - w / 2 - m);
-    for (let top = m; top <= size.h - h - m; top += 8)
-      for (let x = left; x <= right; x += 8) anywhere.push({ x, top, far: Math.hypot(x - at.x, top + h / 2 - at.y) });
-    anywhere.sort((a, b) => a.far - b.far);
-    return [...usual, ...anywhere];
+    return [labelTop, under, size.top + 10, size.bottom - h - 10].map((top) => ({ x: size.w / 2, top }));
   });
-  // the label over the ring never hides a tower picture or price on the ring. it goes to the first place
-  // that hides nothing: no ring button, no call that is up, no tower or empty spot on the board. when
-  // there is no such place it hides as few towers as it can, then empty spots, then the call, and never
-  // anything on the ring
+  // and the rest of the stage, nearest the tapped spot first
+  const ringLabelRest = $derived.by(() => {
+    const at = selected !== null ? spots[selected] : undefined;
+    return at ? anywhere(size, at, ringLabel.w || 200, ringLabel.h || 26) : [];
+  });
+  // the label never hides a ring button, and hides nothing else where there is room (see placeLabel)
   const ringLabelAt = $derived.by(() => {
-    const w = ringLabel.w || 200, h = ringLabel.h || 26, m = 4;
-    const hits = (p: { x: number; top: number }, o: Box) => p.x - w / 2 - m < o.r && p.x + w / 2 + m > o.l && p.top - m < o.b && p.top + h + m > o.t;
-    const buttons = ring.map((p) => around(p, BTN / 2));
+    if (selected === null) return { x: size.w / 2, top: labelTop };
     const tw = toastW || size.w;
-    const calls: Box[] = toast ? [{ l: size.w / 2 - tw / 2, t: toastTop, r: size.w / 2 + tw / 2, b: toastTop + (toastH || 36) }] : [];
-    const built = (i: number) => i === selected || !!look(i, hud.levels);
-    const towers = spots.filter((_, i) => built(i)).map((p) => around(p, spotSize / 2));
-    const empty = spots.filter((_, i) => !built(i)).map((p) => around(p, spotSize / 2));
-    const keepsClear = (...of: Box[][]) => (p: { x: number; top: number }) => !of.some((boxes) => boxes.some((o) => hits(p, o)));
-    let best: { x: number; top: number } | undefined, fewest = Infinity;
-    for (const p of ringLabelPlaces.filter(keepsClear(buttons, calls))) {
-      const n = towers.filter((o) => hits(p, o)).length * 100 + empty.filter((o) => hits(p, o)).length;
-      if (n < fewest) [best, fewest] = [p, n];
-      if (!n) break;
-    }
-    return best ?? ringLabelPlaces.find(keepsClear(buttons)) ?? { x: size.w / 2, top: labelTop };
+    return placeLabel({
+      w: ringLabel.w || 200, h: ringLabel.h || 26, usual: ringLabelUsual, rest: ringLabelRest,
+      buttons: ring.map((p) => around(p, BTN / 2)),
+      call: toast ? { l: size.w / 2 - tw / 2, t: toastTop, r: size.w / 2 + tw / 2, b: toastTop + (toastH || 36) } : null,
+      spots, built: spots.map((_, i) => !!look(i, hud.levels)), selected, spotSize,
+    });
   });
   const hint = $derived(
     hud.wave === 0 && selected === null
