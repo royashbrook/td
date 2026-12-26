@@ -8,6 +8,7 @@ import { build, createWorld } from "../src/engine/sim.ts";
 const SCREENS = {
   ...SIZES,
   "ipad in a browser": { width: 810, height: 1010 },
+  "small tablet": { width: 600, height: 1024 },
   "smallest phone": PHONES["smallest phone"],
   "tiny phone": { width: 320, height: 568 },
   ...SIDEWAYS,
@@ -49,6 +50,17 @@ const sweep = (page, spots) =>
         const parts = [...el.querySelectorAll("canvas, .price")].map(box);
         if (!parts.every((p) => p.r > p.l && p.b > p.t && within(p, b))) problems.add(`${at}: ${el.id} has a picture or price hanging out`);
         if (parts.length > 1 && overlap(parts[0], parts[1])) problems.add(`${at}: ${el.id} has its picture over its price`);
+        // the words: none broken across two lines, and none past the edge of its button, in whatever font this is
+        const text = el.querySelector(".word")?.firstChild, inner = { l: b.l + el.clientLeft, t: b.t + el.clientTop, r: b.r - el.clientLeft, b: b.b - el.clientTop };
+        for (const word of text?.data.matchAll(/\S+/g) ?? []) {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          const lines = [...range.getClientRects()].map((r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom }));
+          if (lines.length !== 1) problems.add(`${at}: "${word[0]}" on ${el.id} is broken across lines`);
+          // letters sit inside their line with room to spare above and below, so a fifth of it may touch the edge
+          for (const r of lines) { const spare = (r.b - r.t) / 5; if (!within({ ...r, t: r.t + spare, b: r.b - spare }, inner)) problems.add(`${at}: "${word[0]}" on ${el.id} is cut`); }
+        }
       });
       if (around() !== before) problems.add(`${at}: opening it moved something`);
       spot.click();
@@ -140,6 +152,32 @@ test("a built tower says it can be made better, in words, and how far off it is,
   await expect(page.locator("#upgrade")).toContainText("top level");
   await page.locator("#upgrade").click({ force: true });
   expect(await run(page)).toMatchObject({ coins: 39, towers: [{ level: 0 }, { level: 3 }] });
+});
+
+test("after switching from one spot to another, a buy, an upgrade and a sale all land on the one that is open", async ({ page }) => {
+  const w = createWorld(MAPS[0], 9);
+  w.coins = 500;
+  await seed(page, { [KEY.run]: saveWorld(w) });
+  await page.goto("/");
+  await page.locator("#play").click();
+  const open = (spot) => page.locator(`[data-spot="${spot}"]`).click();
+  const towers = async () => (await run(page)).towers;
+  await open(0);
+  await open(1);
+  await page.locator("#build-splash").click();
+  expect(await towers()).toEqual([{ spot: 1, kind: "splash", level: 0 }]);
+  await expect(page.locator('[data-spot="0"]')).toHaveAttribute("aria-label", "build spot 1");
+  await open(0);
+  await page.locator("#build-splash").click();
+  await open(0);
+  await open(1);
+  await page.locator("#upgrade").click();
+  expect((await towers()).map((t) => [t.spot, t.level]).sort()).toEqual([[0, 0], [1, 1]]);
+  await open(0);
+  await open(1);
+  await page.locator("#sell").click();
+  await page.locator("#sell").click();
+  expect(await towers()).toEqual([{ spot: 0, kind: "splash", level: 0 }]);
 });
 
 test("the tray answers while a wave runs: a tower is built and the critters walk on", async ({ page }) => {

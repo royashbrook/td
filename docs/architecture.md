@@ -57,6 +57,8 @@ artifact. plain svelte, no sveltekit.
   whether it is open or not, so nothing else moves. where a phone's browser bars leave too little room for
   that, it takes the start and 2x row while it is open, and for 0.4s after they swap neither takes a tap.
 - a choice that costs too much still takes a tap, and answers with how many more coins it needs.
+- a word in the tray is never split or cut: with a font wider than ours, the pictures and text in it shrink a
+  step at a time until all of it fits, and the buttons keep their size.
 - the tune plays only while a game is on screen and running. a tap on the menu, about or how to play
   makes no sound.
 - a hidden page, an open sheet or a turn of the ipad never advances the game.

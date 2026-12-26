@@ -253,6 +253,26 @@
     return selling ? `sell the ${name} for ${refundOf(chosenTower)} coins?` : `${name} · level ${chosenTower.level + 1}`;
   });
 
+  // with a font wider than the ones it was laid out for, what is in the tray shrinks a step at a time until
+  // none of it is cut: the choices together, and the top line on its own. the buttons keep their size
+  function fitText() {
+    if (!tray || selected === null) return;
+    const head = tray.querySelector<HTMLElement>(".tray-head")!, choices = tray.querySelector<HTMLElement>(".choices")!;
+    const buttons = [...choices.children];
+    const shrink = (name: string, least: number, cut: () => boolean) => {
+      for (let k = 10; k >= least; k--) {
+        tray!.style.setProperty(name, String(k / 10));
+        if (!cut()) return;
+      }
+    };
+    shrink("--fit", 3, () => buttons.some((b) => b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight + 2));
+    shrink("--head-fit", 5, () => head.scrollWidth > head.clientWidth + 1 || head.offsetHeight > choices.getBoundingClientRect().top - tray!.getBoundingClientRect().top + 2);
+  }
+  $effect(() => {
+    void [chosenTower, trayHead, skin, size];
+    fitText();
+  });
+
   // where the tray and the start and 2x buttons take turns in one place, a tap meant for the one that was
   // there must not land on the one that is there now: for a moment after they swap, neither takes a tap
   const SETTLE = 400;
