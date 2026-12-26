@@ -54,7 +54,7 @@ export async function openMap(page, id) {
   await expect(page.locator(".play")).toBeVisible();
 }
 
-/** taps a build spot and picks a tower from its ring */
+/** taps a build spot and picks a tower from the tray */
 export async function buildAt(page, spot, kind) {
   await page.locator(`[data-spot="${spot}"]`).click();
   await page.locator(`#build-${kind}`).click();

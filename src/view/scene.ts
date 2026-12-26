@@ -10,10 +10,18 @@ import { paintSprite } from "./paint.ts";
 
 export interface Layout { x: number; y: number; size: number; tile: number }
 
-/** the square board, as big as fits, in the middle */
-export function layoutFor(w: number, h: number, pad = 6): Layout {
-  const size = Math.max(0, Math.min(w, h) - pad * 2);
-  return { x: (w - size) / 2, y: (h - size) / 2, size, tile: size / BOARD };
+/** the least room kept round the board, and what the wave message takes under it */
+export const PAD = 6;
+const CALL = 52;
+
+/**
+ * the square board, as big as fits, in the middle. `tray` is room kept free under it: the board sits
+ * higher to leave that and the wave message room, and gets smaller only if the tray alone does not fit
+ */
+export function layoutFor(w: number, h: number, pad = PAD, tray = 0): Layout {
+  const size = Math.max(0, Math.min(w - pad * 2, h - pad - Math.max(pad, tray)));
+  const y = tray ? Math.max(pad, Math.min((h - size) / 2, h - size - tray - CALL)) : (h - size) / 2;
+  return { x: (w - size) / 2, y, size, tile: size / BOARD };
 }
 
 function seeded(text: string) {
@@ -162,13 +170,14 @@ export function createScene(canvas: HTMLCanvasElement) {
 
   return {
     get layout() { return L; },
-    resize(cssW: number, cssH: number, ratio: number) {
+    /** `tray` is the room to keep free under the board, in css px */
+    resize(cssW: number, cssH: number, ratio: number, tray = 0) {
       w = cssW;
       h = cssH;
       dpr = ratio;
       canvas.width = Math.max(1, Math.round(w * dpr));
       canvas.height = Math.max(1, Math.round(h * dpr));
-      L = layoutFor(w, h);
+      L = layoutFor(w, h, PAD, tray);
       rebuild();
     },
     setSkin(next: Skin) {

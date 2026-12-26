@@ -38,7 +38,7 @@ artifact. plain svelte, no sveltekit.
 | view | `src/view/` | one 2d canvas. the ground, road and decor are painted once per size into an offscreen canvas; spots, towers, critters, shots and sparkles every frame. critters are drawn between steps so motion is smooth on a 120hz screen |
 | storage | `src/lib/saves.ts` | progress, settings and the game in progress, each its own versioned slot |
 | sound | `src/lib/sound.ts` | synthesized cues and a soft two-bar tune, started on a touch, each with its own remembered switch |
-| screens | `src/App.svelte`, `src/ui/` | menu, play (the ring of towers round a spot is real buttons over the canvas), sheets |
+| screens | `src/App.svelte`, `src/ui/` | menu, play (the spots are real buttons over the canvas, and the tray of choices for the open one is off the board), sheets |
 
 ## the game
 
@@ -52,8 +52,13 @@ artifact. plain svelte, no sveltekit.
 - waves start on a tap, and only once the board is clear: start wave is never lit while critters are
   walking, so a young player who presses it whenever it lights can never hurt herself. 2x runs two
   steps per step of time. each wave takes more shooing than the last by the map's own ramp.
-- the ring of towers round a spot is placed so no button sits over another spot, a tower, the counters
-  or the controls; a tap meant for a neighbour can never buy something.
+- a tapped spot stays lit, and its choices show in a tray off the board: under it upright, in the side
+  panel sideways. the tray has the same place, size and order for every spot, and its room is kept free
+  whether it is open or not, so nothing else moves. where a phone's browser bars leave too little room for
+  that, it takes the start and 2x row while it is open, and for 0.4s after they swap neither takes a tap.
+- a choice that costs too much still takes a tap, and answers with how many more coins it needs.
+- a word in the tray is never split or cut: with a font wider than ours, the pictures and text in it shrink a
+  step at a time until all of it fits, and the buttons keep their size.
 - the tune plays only while a game is on screen and running. a tap on the menu, about or how to play
   makes no sound.
 - a hidden page, an open sheet or a turn of the ipad never advances the game.
@@ -87,6 +92,6 @@ house checker against the build served with the live headers. the log ends `GATE
 
 ## not proven here
 
-fun, difficulty for an eight year old, reading level of the words and whether the ring of towers is
+fun, difficulty for an eight year old, reading level of the words and whether the tray is
 obvious need a real playtest. the balance is a first pass tuned against the bot. install, update and
 sound need a real device.

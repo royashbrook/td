@@ -12,17 +12,22 @@ test("play starts the first map at once, with a hint to build", async ({ page })
   await expect(page.locator(".hint")).toHaveText("tap a + to build a tower");
 });
 
-test("a build spot opens a ring of four towers, and a tap elsewhere closes it", async ({ page }) => {
+test("a build spot opens a tray of four towers, and a tap on the board or the same spot closes it", async ({ page }) => {
   await seed(page);
   await page.goto("/");
   await openMap(page, "first-steps");
   await page.locator('[data-spot="2"]').click();
-  await expect(page.locator(".ring-btn")).toHaveCount(4);
+  await expect(page.locator(".tray button")).toHaveCount(4);
   await expect(page.locator("#build-splash")).toHaveAttribute("aria-label", "sprinkler, 50 coins");
+  await expect(page.locator('[data-spot="2"]')).toHaveAttribute("aria-expanded", "true");
   // a tap on the board away from any spot
   const box = await page.locator(".stage").boundingBox();
-  await page.mouse.click(box.x + 8, box.y + box.height - 8);
-  await expect(page.locator(".ring-btn")).toHaveCount(0);
+  await page.mouse.click(box.x + 8, box.y + box.height / 2);
+  await expect(page.locator(".tray button")).toHaveCount(0);
+  await page.locator('[data-spot="2"]').click();
+  await expect(page.locator(".tray button")).toHaveCount(4);
+  await page.locator('[data-spot="2"]').click();
+  await expect(page.locator(".tray button")).toHaveCount(0);
 });
 
 test("a tower costs its coins, and towers the coins cannot pay for cannot be picked", async ({ page }) => {
@@ -53,12 +58,12 @@ test("a tower can be made better, up to its top level, and sold for most of its 
   await buildAt(page, 3, "splash");
   await buildAt(page, 0, "splash");
   await page.locator('[data-spot="3"]').click();
-  await expect(page.locator(".ring-label")).toHaveText("sprinkler · level 1");
+  await expect(page.locator(".tray-head")).toHaveText("sprinkler · level 1");
   const coins = (await run(page)).coins;
   await page.locator("#upgrade").click();
   expect((await run(page)).towers.find((t) => t.spot === 3).level).toBe(1);
   expect((await run(page)).coins).toBe(coins - TOWERS.splash.up[0]);
-  await expect(page.locator(".ring-label")).toHaveText("sprinkler · level 2");
+  await expect(page.locator(".tray-head")).toHaveText("sprinkler · level 2");
   await expect(page.locator('[data-spot="3"]')).toHaveAttribute("aria-label", "sprinkler, level 2");
   // 60 more is beyond what is left
   await expect(page.locator("#upgrade")).toBeDisabled();
@@ -67,7 +72,7 @@ test("a tower can be made better, up to its top level, and sold for most of its 
   // selling asks once: the first tap only says what it would give back
   await expect(page.locator("#sell")).toContainText("sell");
   await page.locator("#sell").click();
-  await expect(page.locator(".ring-label")).toHaveText(`sell the sprinkler for ${refund} coins?`);
+  await expect(page.locator(".tray-head")).toHaveText(`sell the sprinkler for ${refund} coins?`);
   expect((await run(page)).towers).toHaveLength(2);
   await page.locator("#sell").click();
   expect((await run(page)).towers).toEqual([{ spot: 0, kind: "splash", level: 0 }]);
@@ -318,7 +323,7 @@ test("selling is never one stray tap: a tap anywhere else takes the question bac
   await expect(page.locator("#sell")).toHaveAttribute("aria-label", /^sell it/);
   await page.locator("#sell").click();
   const box = await page.locator(".stage").boundingBox();
-  await page.mouse.click(box.x + 8, box.y + box.height - 8);
+  await page.mouse.click(box.x + 8, box.y + box.height / 2);
   await page.locator('[data-spot="1"]').click();
   await page.locator("#sell").click();
   expect((await run(page)).towers).toHaveLength(1);
