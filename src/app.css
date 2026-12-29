@@ -394,10 +394,18 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
 }
 @media (orientation: landscape) and (max-height: 680px) {
   .go, .fast { min-height: 44px; margin: 4px 8px 8px; }
-  .tray { grid-template-rows: 26px minmax(0, 272px); --head: 0.85rem; }
+  .tray { container-type: size; grid-template-rows: 26px minmax(0, 272px); --head: 0.85rem; }
   .choices { padding: 0; gap: 5px; }
   .choice { --pic: 30px; --text: 0.78rem; border-width: 2px; }
   .wave-count { font-size: 0.9rem; }
+  /* With the browser bars showing, a row of four would spill onto start.
+     Allow 26 + 2 for the heading and gap, 4 x 44 + 3 x 5 for the buttons. */
+  @container (height < 219px) {
+    .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(44px, 1fr)); }
+    .choice:not(#sell, #upgrade) { display: flex; padding: 0; gap: 1px; --pic: 24px; --text: 0.72rem; --cost: 0.85rem; }
+    .choice:not(#sell, #upgrade) :is(.icon, .word, .price) { align-self: center; text-align: center; }
+    #upgrade, #sell { grid-column: span 2; grid-row: auto; }
+  }
 }
 @media (orientation: landscape) and (max-aspect-ratio: 3/2), (orientation: landscape) and (max-width: 700px) {
   .go svg { display: none; }
