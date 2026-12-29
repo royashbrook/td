@@ -130,6 +130,24 @@ test("sideways, the map stays centered between the counters and the tower choice
   await expect(page.locator(".play")).toHaveAttribute("data-phase", "wave");
 });
 
+test("the last wave label leaves pause and speed clear above the home bar", async ({ page }) => {
+  const map = MAPS.find((m) => m.id === "big-day");
+  await page.setViewportSize({ width: 640, height: 260 });
+  await seed(page, { ...allOpen(), [KEY.run]: saved(map, { coins: 9999, wave: map.waves.length - 1 }) }, { skin: "sweets" });
+  await page.goto("/");
+  await page.locator("#play").click();
+  await page.locator(".play").evaluate((el) => { el.style.padding = "0 48px 21px"; });
+  await expect(page.locator("#wave")).toHaveText("next: wave 10 of 10");
+  await settled(page);
+  const pause = await page.locator("#pause").boundingBox();
+  const wave = await page.locator("#wave").boundingBox();
+  const speed = await page.locator("#fast").boundingBox();
+  expect(pause.y).toBeGreaterThanOrEqual(0);
+  expect(wave.y + wave.height).toBeLessThan(speed.y);
+  expect(speed.y + speed.height).toBeLessThanOrEqual(260 - 21);
+  expect(Math.min(pause.height, speed.height)).toBeGreaterThanOrEqual(44);
+});
+
 test("turning the ipad mid-game keeps the game, the board fits again, and pause is still there", async ({ page }) => {
   await page.setViewportSize(SIZES["ipad portrait"]);
   await seed(page, allOpen());
