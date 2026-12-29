@@ -84,6 +84,52 @@ for (const [name, viewport] of Object.entries({ ...SIZES, ...PHONES })) {
   });
 }
 
+test("sideways, the map stays centered between the counters and the tower choices", async ({ page }) => {
+  await seed(page, allOpen());
+  await page.goto("/");
+  await openMap(page, "big-day");
+  for (const [width, height] of [[740, 380], [900, 700], [820, 660], [568, 320], [1180, 820]]) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const stage = await page.locator(".stage").boundingBox();
+    expect(Math.abs(stage.x + stage.width / 2 - width / 2), `${width}x${height}`).toBeLessThan(1);
+    expect((await page.locator(".hint").boundingBox()).x).toBeGreaterThanOrEqual(stage.x + stage.width);
+    expect(Math.min(stage.width, stage.height)).toBeGreaterThanOrEqual(height * 0.75);
+    const coins = await page.locator("#coins").boundingBox();
+    expect(coins.x + coins.width).toBeLessThanOrEqual(stage.x);
+    const spot = page.locator('[data-spot="0"]');
+    const before = await spot.boundingBox();
+    await spot.tap();
+    await settled(page);
+    expect(await spot.boundingBox()).toEqual(before);
+    const choices = await page.locator(".choice").all();
+    expect(choices).toHaveLength(4);
+    for (const el of choices) expect((await el.boundingBox()).x).toBeGreaterThanOrEqual(stage.x + stage.width);
+    expect(await offScreen(page, ".hud > *, .controls button, .choice, .spot")).toEqual([]);
+    expect(await smallTargets(page)).toEqual([]);
+    await spot.tap();
+  }
+  // The side cutouts and home bar take space away from both thumbs.
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.locator(".play").evaluate((el) => { el.style.padding = "0 48px 21px"; });
+  await settled(page);
+  await page.locator('[data-spot="0"]').tap();
+  await settled(page);
+  const start = await page.locator("#go").boundingBox();
+  for (const el of await page.locator(".choice, #fast, #go, #pause, .count").all()) {
+    const box = await el.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(48);
+    expect(box.x + box.width).toBeLessThanOrEqual(740 - 48);
+    expect(box.y + box.height).toBeLessThanOrEqual(360 - 21);
+    if (await el.evaluate((node) => node.matches(".choice"))) expect(box.y + box.height).toBeLessThanOrEqual(start.y);
+  }
+  await page.locator("#build-splash").tap();
+  await page.locator("#fast").tap();
+  await expect(page.locator("#fast")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#go").tap();
+  await expect(page.locator(".play")).toHaveAttribute("data-phase", "wave");
+});
+
 test("turning the ipad mid-game keeps the game, the board fits again, and pause is still there", async ({ page }) => {
   await page.setViewportSize(SIZES["ipad portrait"]);
   await seed(page, allOpen());
