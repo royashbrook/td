@@ -25,6 +25,16 @@ process.env.GAME_BUILD = id;
 process.env.GAME_VERSION = identity.version;
 process.env.GAME_SOURCE = identity.source;
 await build();
+// Share the game identity with the standalone save tools.
+if (!/^[a-z][a-z0-9_]*$/.test(game.id)) throw Error("Invalid game id");
+for (const ext of ["html", "js"]) {
+  const path = "dist/transfer." + ext;
+  const title = ext === "html"
+    ? game.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    : JSON.stringify(game.name).slice(1, -1);
+  const template = await readFile(path, "utf8");
+  await writeFile(path, template.replaceAll("__GAME_ID__", game.id).replaceAll("__GAME_TITLE__", () => title));
+}
 await writeFile("dist/version.json", JSON.stringify({ ...identity, build: id }));
 const assets = [
   "/",
