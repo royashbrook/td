@@ -283,6 +283,7 @@
     {@render switches()}
     <p class="version">version {__APP_VERSION__}, build {__BUILD_ID__}</p>
     <div class="sheetbtns">
+      <button type="button" id="game-files" class="secondary" onclick={() => location.replace('/transfer.html')}>Save / load files</button>
       <button class="secondary" onclick={checkUpdate}>check for update</button>
       {#if installVisible}<button id="install" class="secondary" onclick={() => install.prompt()}>install</button>{/if}
     </div>
