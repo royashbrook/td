@@ -353,41 +353,70 @@ button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke
   .choice { --text: 1rem; }
 }
 @media (orientation: landscape) {
-  .play { grid-template-columns: minmax(0, 1fr) 232px; grid-template-areas: "stage hud" "stage tray" "stage controls"; }
-  .stage { margin: 8px 0 8px 8px; }
-  .hud { flex-direction: column; align-items: stretch; padding: 18px 10px 0; }
+  /* Equal thumb columns center the square in the safe area. Keep the bottom buttons
+     in their own row, even when there are no choices above start. */
+  .play {
+    --side: clamp(128px, (100% - 100dvh) / 2, 216px);
+    max-width: calc(100dvh + 432px);
+    margin-inline: auto;
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "hud stage tray" "speed stage start";
+  }
+  .stage { margin: 8px 0; }
+  .hud { flex-flow: column nowrap; align-items: stretch; justify-content: center; padding: 8px; }
   .hud .grow { display: none; }
-  .wave-count { flex-basis: auto; }
+  .count { justify-content: center; padding: 4px; }
+  .wave-count { flex-basis: auto; padding: 0; text-align: center; white-space: normal; text-wrap: balance; }
   .wide-only { display: inline; }
-  .controls { flex-direction: column; align-items: stretch; padding: 0 10px 12px; }
-  .go { min-width: 0; padding: 10px 12px; }
-  .choice { --pic: 56px; --text: 0.95rem; }
-  .tray { grid-area: tray; align-self: stretch; height: auto; margin: 6px 10px; }
-  .choices { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(44px, 76px)); }
-  #upgrade, #sell { grid-column: auto; }
+  .controls { display: contents; }
+  .go, .fast { min-width: 0; margin: 6px 8px 12px; padding: 6px 2px; }
+  .go { grid-area: start; font-size: clamp(1rem, 2vw, 1.3rem); white-space: normal; gap: 2px; }
+  .go svg { flex: none; width: 18px; height: 18px; }
+  .fast { grid-area: speed; }
+  .tray { grid-area: tray; align-self: stretch; height: auto; margin: 18px 8px 4px; align-content: center; grid-template-rows: 36px minmax(0, 328px); }
+  .tray .hint {
+    grid-row: 1 / 3;
+    place-self: center;
+    position: static;
+    transform: none;
+    animation-name: breathe-in-place;
+    padding: 12px 8px;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+    border-radius: var(--radius);
+  }
+  .choices { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(44px, 1fr)); }
+  .choice { --pic: 42px; --text: 0.88rem; }
+  .choice:not(#sell) { gap: 2px 4px; padding: 0 3px; }
+  #upgrade, #sell { grid-column: auto; grid-row: span 2; }
 }
 @media (orientation: landscape) and (max-height: 680px) {
-  /* a phone on its side: the counters and the buttons each take one row, and the tray is two by two */
-  .play { grid-template-columns: minmax(0, 1fr) clamp(250px, 34vw, 320px); }
-  .hud { flex-direction: row; gap: 4px 6px; }
-  .hud .count { min-width: 0; padding: 4px 8px 4px 4px; gap: 4px; font-size: 1.1rem; }
-  .hud .count .icon { width: 28px; height: 28px; }
-  .hud .count svg { width: 24px; height: 24px; }
-  .wave-count { flex-basis: 100%; }
-  .wide-only { display: none; }
-  .controls { flex-direction: row; padding: 0 10px 8px; }
-  .go { flex: 1; min-height: 52px; padding: 6px; }
-  .fast { min-height: 52px; min-width: 64px; }
-  .tray { margin: 2px 10px 4px; grid-template-rows: 24px minmax(0, 1fr); }
-  .tray { --head: 0.85rem; }
-  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(44px, 84px)); padding: 0; gap: 5px; }
-  .choice { --pic: 38px; --text: 0.78rem; border-width: 2px; }
-  .choice:not(#sell) { gap: 2px 5px; padding: 0 5px; }
-  #upgrade, #sell { grid-column: span 2; }
+  .go, .fast { min-height: 44px; margin: 4px 8px 8px; }
+  .tray { container-type: size; grid-template-rows: 26px minmax(0, 272px); --head: 0.85rem; }
+  .choices { padding: 0; gap: 5px; }
+  .choice { --pic: 30px; --text: 0.78rem; border-width: 2px; }
+  .wave-count { font-size: 0.9rem; }
+  /* With the browser bars showing, a row of four would spill onto start.
+     Allow 26 + 2 for the heading and gap, 4 x 44 + 3 x 5 for the buttons. */
+  @container (height < 219px) {
+    .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(44px, 1fr)); }
+    .choice:not(#sell, #upgrade) { display: flex; padding: 0; gap: 1px; --pic: 24px; --text: 0.72rem; --cost: 0.85rem; }
+    .choice:not(#sell, #upgrade) :is(.icon, .word, .price) { align-self: center; text-align: center; }
+    #upgrade, #sell { grid-column: span 2; grid-row: auto; }
+  }
 }
-@media (orientation: landscape) and (max-height: 680px) and (max-width: 799px) {
-  .choice { --pic: 28px; --text: 0.72rem; }
-  .choice:not(#sell) { gap: 2px 4px; padding: 0 3px; }
+@media (orientation: landscape) and (max-height: 320px) {
+  /* Leave room for two lines between waves without shrinking either button. */
+  .hud { gap: 5px; }
+  .count { min-height: 32px; padding: 2px 4px; font-size: 1rem; }
+  .count .icon, .count svg { width: 26px; height: 26px; }
+  .wave-count { line-height: 1.15; }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 3/2), (orientation: landscape) and (max-width: 700px) {
+  .go svg { display: none; }
+  .choice { --pic: 30px; --text: 0.78rem; }
 }
 
 /* ---------------------------------------------------------------- sheets */
@@ -434,6 +463,7 @@ dialog.sheet::backdrop { background: var(--scrim); }
 
 /* ---------------------------------------------------------------- motion */
 @keyframes breathe { 50% { transform: translateX(-50%) scale(1.06); } }
+@keyframes breathe-in-place { 50% { transform: scale(1.06); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

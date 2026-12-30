@@ -13,6 +13,7 @@ const SCREENS = {
   "tiny phone": { width: 320, height: 568 },
   ...SIDEWAYS,
   "tiny phone landscape": { width: 568, height: 320 },
+  "phone landscape with browser bars": { width: 640, height: 260 },
 };
 
 /**

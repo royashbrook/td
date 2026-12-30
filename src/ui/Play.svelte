@@ -325,12 +325,13 @@
       ></button>
     {/each}
 
-    {#if hint}<span class="hint" style:top={`${hintTop}px`}>{hint}</span>{/if}
+    {#if hint && size.tray !== null}<span class="hint" style:top={`${hintTop}px`}>{hint}</span>{/if}
     {#if toast}<span class="toast" role="status" bind:offsetHeight={toastH} style:top={`${toastTop}px`}>{toast}</span>{/if}
   </div>
 
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="tray" class:open={selected !== null} bind:this={tray} onclickcapture={tooSoon} onclick={trayTap}>
+    {#if hint && size.tray === null}<span class="hint">{hint}</span>{/if}
     {#if selected !== null}
       <p class="tray-head" id="tray-head" aria-live="polite" class:waits={callOverHead} bind:offsetHeight={headH}>{trayHead}</p>
       <div class="choices" role="group" aria-labelledby="tray-head">
